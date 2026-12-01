@@ -16,7 +16,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("拾序")]
 [assembly: AssemblyProduct("拾序 · 桌面待办")]
-[assembly: AssemblyVersion("2.12.0.0")]
+[assembly: AssemblyVersion("2.12.1.0")]
 
 namespace DeskTodo
 {
@@ -50,7 +50,7 @@ namespace DeskTodo
                     var app = new AppController(root, test);
                     application.DispatcherUnhandledException += (s, e) => { app.Error("操作未完成", e.Exception); e.Handled = true; };
                     application.SessionEnding += (s, e) => app.Exit();
-                    app.Start();
+                    if (!app.Start()) { app.Store.Dispose(); return 0; }
                     if (test) application.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => { if (syncLoginTest) UiSmoke.RunSyncLogin(app, root); else if (expensesTest) UiSmoke.RunExpenses(app, root); else if (layoutTest) UiSmoke.RunLayout(app, root); else if (creditsTest) UiSmoke.RunCredits(app, root); else if (desktopTest) UiSmoke.RunDesktop(app, root); else if (backgroundTest) UiSmoke.RunBackground(app, root); else if (calendarTest) UiSmoke.RunCalendar(app, root); else UiSmoke.Run(app, root); }));
                     application.Run();
                     return Environment.ExitCode;
@@ -133,9 +133,10 @@ namespace DeskTodo
             try { SettingsFile.Save(SettingsPath, Settings); }
             catch { Store.Dispose(); throw; }
         }
-        public void Start()
+        public bool Start()
         {
             SetPalette(Settings.Theme);
+            if (!TestMode && new LoginWindow(this).ShowDialog() != true) return false;
             LoadBackground(); ApplyBackgroundPalette();
             Store.ExpandThrough(DateTime.Today.AddDays(62));
             Main = new MainWindow(this);
@@ -169,6 +170,7 @@ namespace DeskTodo
             timer.Start();
             StartFocusClock();
             if (!TestMode) CheckReminders(DateTime.Now);
+            return true;
         }
         public bool EnsureOccurrences(DateTime through)
         {

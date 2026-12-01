@@ -21,6 +21,15 @@ namespace DeskTodo
         {
             try
             {
+                var startup = new LoginWindow(app);
+                startup.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Check(Controls<Button>(startup).Single(b => (b.Content as string) == "本地使用").IsEnabled, "startup offers offline access without cloud configuration");
+                    Check(!Controls<Button>(startup).Single(b => (b.Content as string) == "登录").IsEnabled, "unconfigured startup login stays disabled");
+                    Capture(startup, Path.Combine(root, "startup-login.png"));
+                    Controls<Button>(startup).Single(b => (b.Content as string) == "本地使用").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
+                Check(startup.ShowDialog() == true && app.SyncSession == null, "offline startup enters without an account");
                 var window = new SettingsWindow(app);
                 window.Show(); window.UpdateLayout();
                 Check(Controls<TextBlock>(window).Any(t => t.Text == "本地模式 · 未配置云端"), "fresh settings use local mode");
@@ -30,6 +39,17 @@ namespace DeskTodo
 
                 var config = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co", PublishableKey = "sb_publishable_fixture_client_key_123" };
                 JsonFile.Write(app.SyncConfigPath, config);
+                startup = new LoginWindow(app) { Width = 800, Height = 600 };
+                startup.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Check(Controls<Button>(startup).Single(b => (b.Content as string) == "登录").IsEnabled, "configured startup offers account login");
+                    Controls<Button>(startup).Single(b => (b.Content as string) == "登录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(Controls<TextBlock>(startup).Any(t => t.Text == "请输入邮箱和密码。"), "startup validates empty credentials");
+                    Check(Controls<PasswordBox>(startup).Single().IsVisible, "masked password field fits the minimum login window");
+                    Capture(startup, Path.Combine(root, "startup-login-configured.png"));
+                    startup.Close();
+                }));
+                Check(startup.ShowDialog() != true && app.SyncSession == null, "closing startup preserves local mode without signing in");
                 window = new SettingsWindow(app);
                 window.Show(); window.UpdateLayout();
                 var password = Controls<PasswordBox>(window).Single();
