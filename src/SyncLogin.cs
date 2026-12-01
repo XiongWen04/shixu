@@ -5,6 +5,8 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace DeskTodo
 {
@@ -34,9 +36,19 @@ namespace DeskTodo
 
         public SyncLoginSession SignIn(string email, string password, CancellationToken cancellation)
         {
+            return Exchange("password", new LoginBody { Email = email, Password = password }, cancellation);
+        }
+
+        public SyncLoginSession Refresh(string token, CancellationToken cancellation)
+        {
+            return Exchange("refresh_token", new LoginBody { RefreshToken = token }, cancellation);
+        }
+
+        SyncLoginSession Exchange(string grant, LoginBody credentials, CancellationToken cancellation)
+        {
             // The framework compiler can retain TLS 1.0 defaults in standalone executables.
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            var request = (HttpWebRequest)WebRequest.Create(TokenUrl());
+            var request = (HttpWebRequest)WebRequest.Create(new Uri(TokenUrl().AbsoluteUri.Replace("grant_type=password", "grant_type=" + grant)));
             request.Method = "POST";
             request.ContentType = "application/json";
             request.Accept = "application/json";
@@ -49,7 +61,7 @@ namespace DeskTodo
                 try
                 {
                     using (var body = request.GetRequestStream())
-                        new DataContractJsonSerializer(typeof(LoginBody)).WriteObject(body, new LoginBody { Email = email, Password = password });
+                        new DataContractJsonSerializer(typeof(LoginBody)).WriteObject(body, credentials);
                     using (var response = (HttpWebResponse)request.GetResponse())
                     {
                         if (response.StatusCode != HttpStatusCode.OK || !response.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
@@ -90,8 +102,9 @@ namespace DeskTodo
         [DataContract]
         sealed class LoginBody
         {
-            [DataMember(Name = "email")] public string Email;
-            [DataMember(Name = "password")] public string Password;
+            [DataMember(Name = "email", EmitDefaultValue = false)] public string Email;
+            [DataMember(Name = "password", EmitDefaultValue = false)] public string Password;
+            [DataMember(Name = "refresh_token", EmitDefaultValue = false)] public string RefreshToken;
         }
     }
 
@@ -99,6 +112,7 @@ namespace DeskTodo
     sealed class SyncLoginSession
     {
         [DataMember(Name = "access_token", IsRequired = true)] public string AccessToken { get; private set; }
+        [DataMember(Name = "refresh_token")] public string RefreshToken { get; private set; }
         [DataMember(Name = "expires_in", IsRequired = true)] int ExpiresSeconds { get; set; }
         [DataMember(Name = "user", IsRequired = true)] LoginUser User { get; set; }
         public string ProjectHost { get; set; }
@@ -134,6 +148,57 @@ namespace DeskTodo
         {
             [DataMember(Name = "id")] public string Id { get; set; }
             [DataMember(Name = "email")] public string Email { get; set; }
+        }
+    }
+
+    [DataContract]
+    sealed class RememberedLogin
+    {
+        [DataMember] public string ProjectHost;
+        [DataMember] public string UserId;
+        [DataMember] public string Email;
+        [DataMember] public string RefreshToken;
+
+        [DataContract]
+        sealed class Envelope
+        {
+            [DataMember] public string Protected;
+        }
+
+        public static void Save(string path, RememberedLogin login)
+        {
+            Guid id;
+            if (login == null || String.IsNullOrWhiteSpace(login.RefreshToken) || login.RefreshToken.Length > 8192 ||
+                !Guid.TryParse(login.UserId, out id) || String.IsNullOrWhiteSpace(login.Email) ||
+                !Regex.IsMatch(login.ProjectHost ?? "", @"\A[a-z0-9]{20}\.supabase\.co\z"))
+                throw new InvalidDataException("登录会话不完整，请重新登录。");
+            byte[] bytes = Encoding.UTF8.GetBytes(TodoSyncData.Encode(login));
+            var encrypted = new Envelope { Protected = Convert.ToBase64String(ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser)) };
+            JsonFile.Write(path, encrypted);
+            // Rotate both copies so an old refresh token cannot be restored from the backup.
+            JsonFile.Write(path, encrypted);
+        }
+
+        public static RememberedLogin Load(string path, string project)
+        {
+            if (!File.Exists(path)) return null;
+            if (new FileInfo(path).Length > 65536) throw new InvalidDataException("记住登录文件无效。");
+            var envelope = JsonFile.Read<Envelope>(path);
+            if (envelope == null || String.IsNullOrEmpty(envelope.Protected)) return null;
+            byte[] bytes = ProtectedData.Unprotect(Convert.FromBase64String(envelope.Protected), null, DataProtectionScope.CurrentUser);
+            var login = TodoSyncData.Decode<RememberedLogin>(Encoding.UTF8.GetString(bytes));
+            Guid id;
+            if (login == null || login.ProjectHost != project || !Guid.TryParse(login.UserId, out id) ||
+                String.IsNullOrWhiteSpace(login.RefreshToken) || String.IsNullOrWhiteSpace(login.Email))
+                throw new InvalidDataException("记住的账号与当前项目不匹配，请重新登录。");
+            return login;
+        }
+
+        public static void Clear(string path)
+        {
+            if (!File.Exists(path) && !File.Exists(path + ".bak")) return;
+            JsonFile.Write(path, new Envelope());
+            JsonFile.Write(path, new Envelope());
         }
     }
 }

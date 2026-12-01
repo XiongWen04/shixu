@@ -60,6 +60,14 @@ class CoreTests
             }
             using (var response = new MemoryStream(Encoding.UTF8.GetBytes("{\"user\":{}}")))
                 Throws(() => SyncLoginSession.Read(response), "sync login rejects incomplete account responses");
+            string rememberedPath = Path.Combine(root, "sync-session.json");
+            var remembered = new RememberedLogin { ProjectHost = config.TokenUrl().Host, UserId = "00000000-0000-0000-0000-000000000001", Email = "test@example.invalid", RefreshToken = "fixture-refresh-secret" };
+            RememberedLogin.Save(rememberedPath, remembered);
+            Check(!File.ReadAllText(rememberedPath).Contains("fixture-refresh-secret") && !File.ReadAllText(rememberedPath).Contains("test@example.invalid"), "remembered login encrypts identity and refresh token");
+            Check(RememberedLogin.Load(rememberedPath, remembered.ProjectHost).RefreshToken == remembered.RefreshToken, "remembered login decrypts for current Windows user");
+            Throws(() => RememberedLogin.Load(rememberedPath, "other.supabase.co"), "remembered login rejects a different project");
+            RememberedLogin.Clear(rememberedPath);
+            Check(RememberedLogin.Load(rememberedPath, remembered.ProjectHost) == null && RememberedLogin.Load(rememberedPath + ".bak", remembered.ProjectHost) == null, "sign out clears remembered login and backup");
             Check(typeof(TodoState).GetField("ExpenseBalanceBase") != null, "state persists balance baseline");
             Check(typeof(TodoState).GetField("Expenses") != null, "state exposes independent expense records");
             Check(typeof(ExpenseRecord).GetField("Meal") != null, "expenses support meal subtype");

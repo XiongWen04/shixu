@@ -16,7 +16,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("拾序")]
 [assembly: AssemblyProduct("拾序 · 桌面待办")]
-[assembly: AssemblyVersion("2.13.0.0")]
+[assembly: AssemblyVersion("2.13.1.0")]
 
 namespace DeskTodo
 {
@@ -76,6 +76,19 @@ namespace DeskTodo
         public string SettingsPath { get; private set; }
         internal string SyncConfigPath { get { return Path.Combine(Path.GetDirectoryName(SettingsPath), "sync-config.json"); } }
         internal SyncLoginSession SyncSession { get; set; }
+        internal string RememberedLoginPath { get { return Path.Combine(Path.GetDirectoryName(SettingsPath), "sync-session.json"); } }
+        internal void AcceptSyncLogin(SyncLoginSession session, bool remember)
+        {
+            if (remember)
+                RememberedLogin.Save(RememberedLoginPath, new RememberedLogin { ProjectHost = session.ProjectHost, UserId = session.UserId, Email = session.Email, RefreshToken = session.RefreshToken });
+            else RememberedLogin.Clear(RememberedLoginPath);
+            SyncSession = session;
+        }
+        internal void ForgetSyncLogin()
+        {
+            RememberedLogin.Clear(RememberedLoginPath);
+            SyncSession = null;
+        }
         public MainWindow Main { get; private set; }
         public WidgetWindow Widget { get; private set; }
         public bool Exiting { get; private set; }

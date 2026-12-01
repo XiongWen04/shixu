@@ -13,6 +13,7 @@
 tasks.json*
 preferences.json*
 sync-config.json*
+sync-session.json*
 sync-state-*.json*
 *.bak
 *.tmp

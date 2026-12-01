@@ -49,6 +49,7 @@ namespace DeskTodo
                     Controls<Button>(startup).Single(b => (b.Content as string) == "登录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check(Controls<TextBlock>(startup).Any(t => t.Text == "请输入邮箱和密码。"), "startup validates empty credentials");
                     Check(Controls<PasswordBox>(startup).Single().IsVisible, "masked password field fits the minimum login window");
+                    Check(Controls<CheckBox>(startup).Any(b => (b.Content as string) == "记住我"), "startup login exposes remember me");
                     Capture(startup, Path.Combine(root, "startup-login-configured.png"));
                     startup.Close();
                 }));
@@ -61,7 +62,19 @@ namespace DeskTodo
                 Check(Controls<TextBlock>(window).Any(t => t.Text == "请输入邮箱和密码。"), "empty credentials are rejected before contacting cloud");
                 window.Close();
 
-                const string result = "{\"access_token\":\"fixture-only\",\"expires_in\":3600,\"user\":{\"id\":\"00000000-0000-0000-0000-000000000001\",\"email\":\"test@example.invalid\"}}";
+                RememberedLogin.Save(app.RememberedLoginPath, new RememberedLogin { ProjectHost = config.TokenUrl().Host, UserId = "00000000-0000-0000-0000-000000000001", Email = "test@example.invalid", RefreshToken = "fixture-refresh" });
+                startup = new LoginWindow(app);
+                startup.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Check(Controls<TextBox>(startup).Single().Text == "test@example.invalid" &&
+                        Controls<CheckBox>(startup).Single(b => (b.Content as string) == "记住我").IsChecked == true,
+                        "reopened startup restores saved identity without a password");
+                    Check(Controls<PasswordBox>(startup).Single().Password == "", "remember me keeps the password field empty");
+                    Capture(startup, Path.Combine(root, "remember-login.png"));
+                    startup.Close();
+                }));
+                startup.ShowDialog();
+                const string result = "{\"access_token\":\"fixture-only\",\"refresh_token\":\"fixture-refresh\",\"expires_in\":3600,\"user\":{\"id\":\"00000000-0000-0000-0000-000000000001\",\"email\":\"test@example.invalid\"}}";
                 using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(result))) app.SyncSession = SyncLoginSession.Read(stream);
                 app.SyncSession.ProjectHost = config.TokenUrl().Host;
                 window = new SettingsWindow(app);
@@ -69,6 +82,7 @@ namespace DeskTodo
                 Check(Controls<TextBlock>(window).Any(t => t.Text.StartsWith("已登录 test@example.invalid")), "same process shows active account in settings");
                 Controls<Button>(window).Single(b => (b.Content as string) == "退出登录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(app.SyncSession == null && Controls<PasswordBox>(window).Single().IsVisible, "sign out clears the account and restores the login form");
+                Check(RememberedLogin.Load(app.RememberedLoginPath, config.TokenUrl().Host) == null, "settings sign out clears remembered credentials");
                 Check(!File.ReadAllText(app.SyncConfigPath).Contains("fixture-only"), "session token is absent from the local project config");
                 window.Close();
                 File.WriteAllText(Path.Combine(root, "ui-report.txt"), "SYNC LOGIN PASS: " + passed);

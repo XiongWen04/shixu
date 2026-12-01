@@ -5,7 +5,7 @@ $framework = Split-Path $compiler
 $appDirectory = Join-Path (Split-Path $PSScriptRoot) 'dist\拾序'
 New-Item -ItemType Directory -Path $appDirectory -Force | Out-Null
 $target = Join-Path $appDirectory '拾序.exe'
-$references = @('System.dll', 'System.Core.dll', 'System.Xaml.dll', 'System.Runtime.Serialization.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
+$references = @('System.dll', 'System.Core.dll', 'System.Security.dll', 'System.Xaml.dll', 'System.Runtime.Serialization.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $references += @('PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBase.dll') | ForEach-Object { '/reference:' + (Join-Path $framework ('WPF\' + $_)) }
 $skinResources = @('mountain', 'sunlit') | ForEach-Object { '/resource:' + (Join-Path $PSScriptRoot ('Skins\' + $_ + '.png')) + ',Skins.' + $_ + '.png' }
 $skinResources += '/resource:' + (Join-Path $PSScriptRoot 'LoginArt.png') + ',LoginArt.png'
@@ -17,7 +17,7 @@ Write-Output ('Built: ' + $target)
 if ($TestRoot) {
     New-Item -ItemType Directory -Path $TestRoot -Force | Out-Null
     $testExe = Join-Path $TestRoot 'core-tests.exe'
-    & $compiler /nologo /target:exe /platform:x64 /utf8output /reference:System.Runtime.Serialization.dll ('/out:' + $testExe) (Join-Path $PSScriptRoot 'Core.cs') (Join-Path $PSScriptRoot 'SyncLogin.cs') (Join-Path $PSScriptRoot 'TodoSync.cs') (Join-Path $PSScriptRoot 'CoreTests.cs')
+    & $compiler /nologo /target:exe /platform:x64 /utf8output /reference:System.Runtime.Serialization.dll /reference:System.Security.dll ('/out:' + $testExe) (Join-Path $PSScriptRoot 'Core.cs') (Join-Path $PSScriptRoot 'SyncLogin.cs') (Join-Path $PSScriptRoot 'TodoSync.cs') (Join-Path $PSScriptRoot 'CoreTests.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Test build failed' }
     & $testExe $TestRoot
     if ($LASTEXITCODE -ne 0) { throw 'Core tests failed' }

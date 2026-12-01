@@ -17,7 +17,7 @@ namespace DeskTodo
         {
             if (SyncBusy) return;
             var session = SyncSession;
-            if (session == null || session.ExpiresUtc <= DateTime.UtcNow)
+            if (session == null)
             {
                 MessageBox.Show(owner, "请在设置的数据同步区登录后，再同步待办。", "同步待办");
                 return;
@@ -29,6 +29,18 @@ namespace DeskTodo
                 var config = SyncLoginConfig.Read(SyncConfigPath);
                 string project = config.TokenUrl().Host;
                 if (project != session.ProjectHost) throw new InvalidOperationException("项目配置已变化，请重新登录。");
+                if (session.ExpiresUtc <= DateTime.UtcNow.AddSeconds(30))
+                {
+                    var saved = RememberedLogin.Load(RememberedLoginPath, project);
+                    if (saved == null || saved.UserId != session.UserId) throw new InvalidOperationException("登录已过期，请重新登录后同步。");
+                    var prior = session;
+                    using (var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15)))
+                        session = await Task.Run(() => config.Refresh(saved.RefreshToken, timeout.Token));
+                    if (Exiting || SyncSession != prior || session.UserId != saved.UserId ||
+                        SyncLoginConfig.Read(SyncConfigPath).ProjectUrl != config.ProjectUrl)
+                        throw new InvalidOperationException("登录或配置已变化，请重新同步。");
+                    AcceptSyncLogin(session, true);
+                }
                 var store = Store;
                 string baselinePath = Path.Combine(store.DirectoryPath, "sync-state-" + Program.Hash(project + session.UserId) + ".json");
                 bool hasBaseline = File.Exists(baselinePath);

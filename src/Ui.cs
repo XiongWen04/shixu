@@ -364,6 +364,8 @@ namespace DeskTodo
             password.SetResourceReference(Control.BorderBrushProperty, "Line");
             AutomationProperties.SetName(password, "同步账号密码");
             form.Children.Add(password);
+            var remember = new CheckBox { Content = "记住我", Margin = new Thickness(0, 2, 0, 8) };
+            AutomationProperties.SetName(remember, "记住我"); form.Children.Add(remember);
             var login = new Button { Content = "登录" };
             login.SetResourceReference(FrameworkElement.StyleProperty, "Primary");
             login.HorizontalAlignment = HorizontalAlignment.Left;
@@ -377,7 +379,7 @@ namespace DeskTodo
             {
                 string host = config == null ? null : config.TokenUrl().Host;
                 var session = app.SyncSession;
-                if (session != null && (host != session.ProjectHost || session.ExpiresUtc <= DateTime.UtcNow))
+                if (session != null && host != session.ProjectHost)
                     app.SyncSession = session = null;
                 form.Visibility = host != null && session == null ? Visibility.Visible : Visibility.Collapsed;
                 logout.Visibility = session == null ? Visibility.Collapsed : Visibility.Visible;
@@ -394,6 +396,7 @@ namespace DeskTodo
                 try
                 {
                     var next = SyncLoginConfig.Read(picker.FileName);
+                    app.ForgetSyncLogin();
                     JsonFile.Write(app.SyncConfigPath, next);
                     config = next;
                     app.SyncSession = null;
@@ -403,7 +406,11 @@ namespace DeskTodo
                 }
                 catch { status.Text = "导入失败。请检查 JSON 格式、项目地址、公开密钥及设置目录权限。"; }
             };
-            logout.Click += (s, e) => { app.SyncSession = null; password.Clear(); refresh(); };
+            logout.Click += (s, e) =>
+            {
+                try { app.ForgetSyncLogin(); password.Clear(); remember.IsChecked = false; refresh(); }
+                catch { status.Text = "清除登录记录失败，请检查设置目录权限后重试。"; }
+            };
             CancellationTokenSource pending = null;
             Closed += (s, e) => { if (pending != null) pending.Cancel(); };
             login.Click += async (s, e) =>
@@ -425,7 +432,7 @@ namespace DeskTodo
                 {
                     var session = await Task.Run(() => selected.SignIn(address, secret, attempt.Token));
                     attempt.Token.ThrowIfCancellationRequested();
-                    app.SyncSession = session;
+                    app.AcceptSyncLogin(session, remember.IsChecked == true);
                     refresh();
                 }
                 catch (OperationCanceledException) { status.Text = "登录超时，请检查网络后重试。"; }

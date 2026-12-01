@@ -58,6 +58,8 @@ namespace DeskTodo
                 "<Border CornerRadius='9' BorderThickness='1' BorderBrush='{TemplateBinding BorderBrush}' Background='{TemplateBinding Background}'>" +
                 "<ScrollViewer x:Name='PART_ContentHost' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'/></Border></ControlTemplate>");
             AutomationProperties.SetName(password, "登录密码"); form.Children.Add(password);
+            var remember = new CheckBox { Content = "记住我", Margin = new Thickness(0, 14, 0, 0), ToolTip = "在当前 Windows 用户下加密保存登录会话" };
+            AutomationProperties.SetName(remember, "记住我"); form.Children.Add(remember);
             var status = Ui.Text("", 12, "Muted"); status.MinHeight = 42; status.Margin = new Thickness(0, 10, 0, 8);
             AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite); form.Children.Add(status);
             var login = new Button { Content = "登录", IsDefault = true, MinHeight = 44 };
@@ -76,23 +78,31 @@ namespace DeskTodo
             }
             else status.Text = "可先本地使用，在设置中配置登录账号。";
             login.IsEnabled = config != null;
-            login.Click += async (s, e) =>
+            RememberedLogin saved = null;
+            if (config != null)
+            {
+                try { saved = RememberedLogin.Load(app.RememberedLoginPath, config.TokenUrl().Host); }
+                catch { status.Text = "已保存的登录信息不可用，请重新登录。"; }
+                if (saved != null) { email.Text = saved.Email; remember.IsChecked = true; }
+            }
+            Func<bool, Task> authenticate = async restore =>
             {
                 if (pending != null || config == null) return;
                 string address = email.Text.Trim(), secret = password.Password;
-                if (!address.Contains("@") || String.IsNullOrEmpty(secret))
+                if (!restore && (!address.Contains("@") || String.IsNullOrEmpty(secret)))
                 {
                     status.Text = "请输入邮箱和密码。"; return;
                 }
                 pending = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 var attempt = pending;
-                email.IsEnabled = password.IsEnabled = login.IsEnabled = false;
-                password.Clear(); status.Text = "正在登录…";
+                email.IsEnabled = password.IsEnabled = login.IsEnabled = remember.IsEnabled = false;
+                password.Clear(); status.Text = restore ? "正在恢复登录…" : "正在登录…";
                 try
                 {
-                    var session = await Task.Run(() => config.SignIn(address, secret, attempt.Token));
+                    var session = await Task.Run(() => restore ? config.Refresh(saved.RefreshToken, attempt.Token) : config.SignIn(address, secret, attempt.Token));
                     attempt.Token.ThrowIfCancellationRequested();
-                    app.SyncSession = session;
+                    if (restore && session.UserId != saved.UserId) throw new InvalidOperationException("恢复的账号不一致，请重新登录。");
+                    app.AcceptSyncLogin(session, remember.IsChecked == true);
                     DialogResult = true;
                 }
                 catch (OperationCanceledException) { status.Text = "登录超时，可重试或选择本地使用。"; }
@@ -101,9 +111,11 @@ namespace DeskTodo
                 finally
                 {
                     pending = null; attempt.Dispose();
-                    email.IsEnabled = password.IsEnabled = login.IsEnabled = true;
+                    email.IsEnabled = password.IsEnabled = login.IsEnabled = remember.IsEnabled = true;
                 }
             };
+            login.Click += async (s, e) => await authenticate(false);
+            Loaded += async (s, e) => { if (saved != null && !app.TestMode) await authenticate(true); };
         }
 
         static Brush Brush(string color) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)); }
