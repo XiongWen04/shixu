@@ -34,6 +34,8 @@ namespace DeskTodo
 
         public SyncLoginSession SignIn(string email, string password, CancellationToken cancellation)
         {
+            // The framework compiler can retain TLS 1.0 defaults in standalone executables.
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var request = (HttpWebRequest)WebRequest.Create(TokenUrl());
             request.Method = "POST";
             request.ContentType = "application/json";
@@ -65,7 +67,14 @@ namespace DeskTodo
                     cancellation.ThrowIfCancellationRequested();
                     using (var response = ex.Response as HttpWebResponse)
                     {
-                        if (response == null) throw new InvalidOperationException("无法连接登录服务，请检查网络后重试。");
+                        if (response == null)
+                        {
+                            if (ex.Status == WebExceptionStatus.SecureChannelFailure || ex.Status == WebExceptionStatus.TrustFailure)
+                                throw new InvalidOperationException("无法建立安全连接，请检查系统时间和网络证书。");
+                            if (ex.Status == WebExceptionStatus.Timeout)
+                                throw new InvalidOperationException("连接登录服务超时，请稍后重试。");
+                            throw new InvalidOperationException("无法连接登录服务，请检查网络后重试。");
+                        }
                         if (response.StatusCode == HttpStatusCode.BadRequest)
                             throw new InvalidOperationException("登录被拒绝，请检查邮箱、密码与账号状态。");
                         if (response.StatusCode == HttpStatusCode.Unauthorized)

@@ -4,9 +4,9 @@
 
 **拾序是一款 Windows 桌面工具，用来安排待办、记录学习时间和管理日常收支。** 你可以在月历上排课程和截止日期，开一个计时专注学习，结束后回看实际学习时长。日常记账和综测加分也有各自的页面。
 
-数据保存在本机，日常使用无需账号。当前版本为 **v2.12.1**，提供 Windows x64 便携包。
+数据保存在本机，日常使用无需账号。当前版本为 **v2.12.2**，提供 Windows x64 便携包。
 
-[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.12.1/Shixu-v2.12.1-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
+[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.12.2/Shixu-v2.12.2-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
 ![拾序月历，左侧是整月日程，右侧是所选日的待办](docs/screenshots/calendar.png)
 
