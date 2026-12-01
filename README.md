@@ -6,6 +6,8 @@
 
 数据保存在本机，登录后可手动与自己的云端账号双向同步待办。当前版本为 **v2.13.1**，提供 Windows x64 便携包。
 
+**Mac / 浏览器访问：[打开拾序网页版](https://shixu-web.pages.dev/)**。网页版 v1.0.0 支持已有账号登录、记住我、本地使用、今天/全部/月历、待办编辑和手动双向同步。Windows 和网页使用同一账号，在两端分别点击「同步待办」即可交换变化。本机和云端都保留数据；学习、记账和独立综测仍在 Windows 端使用。
+
 [下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.13.1/Shixu-v2.13.1-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
 ![拾序月历，左侧是整月日程，右侧是所选日的待办](docs/screenshots/calendar.png)
@@ -29,6 +31,18 @@
 | 桌面小组件和换肤 | 在桌面查看和完成待办。小组件可移动和缩放，主窗口支持三套主题、内置风景皮肤和自定义背景。 |
 
 ## 界面预览
+
+### 网页版与 Mac 使用
+
+Mac 用 Safari 或 Chrome 打开 [shixu-web.pages.dev](https://shixu-web.pages.dev/)，使用已有账号登录，然后点击右上角「同步待办」。Windows 端的新改动需要先手动同步，网页才能获取；网页改动同步后，Windows 再同步即可接收。当前没有注册入口。
+
+选择「本地使用」可不登录；本地模式与每个账号分别保存，不自动混入数据。首次成功加载后可以离线打开，待办保存在当前浏览器。清理网站数据或无痕模式可能移除本机副本，可在「设置与备份」导出待办。网页版导出的文件是待办协议备份，不是 Windows 的全量备份。
+
+![拾序网页登录，支持记住我与本地使用](docs/screenshots/web-login.jpg)
+
+![网页版月历，左侧整月网格、右侧所选日待办，全部为虚构示例](docs/screenshots/web-calendar.jpg)
+
+前端源码和部署方法见 [web/README.md](web/README.md)。公开网页包含连接服务必需的公开客户端配置；密码、登录令牌和个人待办不在部署文件中，云端访问由账号及行级权限保护。
 
 ### 学习计时
 

@@ -29,3 +29,9 @@ bin/
 obj/
 Thumbs.db
 Desktop.ini
+
+# 网页依赖与部署时注入的公开项目配置
+web/node_modules/
+web/config.json
+web/.wrangler/
+/.wrangler/

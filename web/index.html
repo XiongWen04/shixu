@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#29432e"><meta name="description" content="拾序：本地保存，手动同步。在每一台设备上拾起日常的秩序。">
+ <title>拾序 · 拾起日常的秩序</title>
+ <link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+ <main id="login" class="login-screen">
+  <section class="login-card" aria-label="登录拾序">
+   <div class="login-art"><img src="assets/login.png" alt="小鸟站在笔记本上，身旁是一株新芽"><div class="art-heading"><h1>拾序</h1><p>拾起日常的秩序</p></div></div>
+   <div class="login-form-wrap"><div class="eyebrow">SHIXU · 日常有序</div><h2>欢迎回来</h2><p class="muted login-intro">把今天安排好，让生活慢慢有序。</p>
+    <form id="login-form">
+     <label for="email">邮箱</label><input id="email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱" maxlength="254" required>
+     <label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+     <label class="check remember"><input id="remember" type="checkbox">记住我<span class="muted">仅在自己的设备上勾选</span></label>
+     <p id="login-message" class="form-message" role="status" aria-live="polite">正在准备本机存储…</p>
+     <button id="login-submit" class="primary wide" type="submit">登录</button>
+    </form>
+    <button id="local-use" class="outline wide" type="button">本地使用</button><p class="local-hint muted">无需登录，待办只保存在这台设备。</p>
+   </div>
+  </section><p class="login-footer">今天的小事，也值得好好安放。</p>
+ </main>
+ <div id="workspace" class="workspace" hidden>
+  <aside class="sidebar"><div class="brand"><img src="assets/logo.png" alt=""><span>拾序</span><small>WEB</small></div>
+   <nav aria-label="主导航"><button data-view="today"><span data-icon="today"></span>今天</button><button data-view="all"><span data-icon="list"></span>全部待办</button><button data-view="calendar"><span data-icon="calendar"></span>月历</button></nav>
+   <div class="sidebar-note"><span class="little-leaf">✧</span><p>一件一件，<br>把日常拾起来。</p></div>
+   <div class="sidebar-bottom"><button id="settings-open" aria-label="设置与备份"><span data-icon="settings"></span><span class="nav-label">设置与备份</span></button><button id="account-open" class="account"><span class="avatar">芽</span><span><strong id="account-label">本地使用</strong><small id="account-hint">数据保存在此浏览器</small></span></button></div>
+  </aside>
+  <main class="main-panel"><header class="page-header"><div><p id="date-caption" class="eyebrow"></p><h1 id="page-title">今天</h1><p id="sync-status" class="muted" role="status" aria-live="polite"></p></div><div class="header-actions"><button id="sync-button" class="outline"><span data-icon="sync"></span><span id="sync-label">同步待办</span></button><button id="add-button" class="primary"><span data-icon="plus"></span>添加待办</button></div></header>
+   <div id="content"></div><footer class="page-footer"><span id="offline-state">本机保存 · 手动同步</span><span>拾序网页版</span></footer>
+  </main>
+ </div>
+ <dialog id="editor" aria-labelledby="editor-title"><form id="editor-form"><div class="dialog-heading"><h2 id="editor-title">添加待办</h2><button type="button" class="icon-button" data-close="editor" aria-label="关闭编辑">×</button></div>
+  <div class="editor-fields"><label for="task-title">标题</label><input id="task-title" maxlength="200" placeholder="要做的一件事" required>
+   <div class="form-grid"><div><label for="task-date">日期</label><input id="task-date" type="date" min="0001-01-01" max="9999-12-31"></div><div><label for="task-time">时间</label><input id="task-time" type="time"></div></div>
+   <label for="task-location">地点 <span class="muted">（可选）</span></label><input id="task-location" maxlength="200" placeholder="在哪里完成">
+   <div class="properties"><label class="check"><input id="task-important" type="checkbox">重要</label><label class="check"><input id="task-reminder" type="checkbox">提醒</label><label for="task-repeat">重复</label><select id="task-repeat"><option value="">不重复</option><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option></select></div>
+   <p id="repeat-hint" class="muted small">网页保留提醒设置；到点通知请使用正在运行的 Windows 客户端。</p>
+   <label for="task-tags">标签 <span class="muted">（用逗号分隔）</span></label><input id="task-tags" placeholder="例如：学习，生活">
+   <label for="task-note">备注</label><textarea id="task-note" rows="3" maxlength="4000" placeholder="补充一点细节…"></textarea>
+   <div id="credit-field" hidden><label for="task-credit">关联综测分数</label><input id="task-credit" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?"><p class="muted small">完成状态同步到 Windows 后，按原有规则调整关联分数。</p></div>
+  </div><div class="dialog-footer"><button id="delete-task" type="button" class="danger">删除待办</button><div class="button-group"><button type="button" class="outline" data-close="editor">取消</button><button id="save-task" type="submit" class="primary">保存</button></div></div>
+ </form></dialog>
+ <dialog id="message-dialog" aria-labelledby="message-title"><div class="dialog-heading"><h2 id="message-title"></h2></div><p id="message-text"></p><div id="message-actions" class="dialog-footer"></div></dialog>
+ <dialog id="settings" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">设置与备份</h2><button class="icon-button" data-close="settings" aria-label="关闭设置">×</button></div><div class="settings-content"><h3>数据保存在这台设备</h3><p class="muted">待办先保存到此浏览器，只有点击“同步待办”才会上传和拉取。清理网站数据或使用无痕窗口可能丢失本机副本，请定期导出备份。</p><button id="export-button" class="outline">导出待办备份</button><h3>账号与同步</h3><p id="settings-account"></p><p class="muted">当前仅支持已有账号。不同账号与本地使用模式分别保存，互不混入。暂不提供注册入口。</p><button id="switch-account" class="outline">切换到登录页</button><p class="muted small">仅同步待办、重复规则和完成状态。学习、记账和独立综测记录继续保存在 Windows 上。</p></div></dialog>
+ <div id="toast" role="status" aria-live="polite" hidden></div>
+ <noscript>请启用 JavaScript 后使用拾序。</noscript><script type="module" src="app.mjs"></script>
+</body></html>

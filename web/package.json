@@ -1,0 +1,1 @@
+{"name":"shixu-web","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","preview":"node preview.mjs"},"devDependencies":{"fake-indexeddb":"^6.2.8","jsdom":"^31.0.1"}}
