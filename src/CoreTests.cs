@@ -17,6 +17,19 @@ class CoreTests
         Directory.CreateDirectory(root);
         try
         {
+            var exportRows = new[] {
+                new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Date = "2026-10-01", Amount = 30m, Category = "餐饮", Meal = "午饭", Note = "饭,菜\"好\"\r\n备注" },
+                new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Date = "2026-11-01", Amount = 7m, Category = "其他" },
+                new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Date = "2026-12-01", Amount = 20.5m, Category = "收入", Note = "=1+1" } };
+            var csvExport = ExpenseCsv.Create(exportRows, new[] { "2026-10", "2026-12" });
+            Check(csvExport.Contains("30.00,30.00") && csvExport.Contains("20.50,-20.50"), "csv preserves signed net and precise amounts");
+            Check(!csvExport.Contains("2026-11-01") && csvExport.IndexOf("2026-10-01") < csvExport.IndexOf("2026-12-01"), "csv filters nonconsecutive months and sorts dates");
+            Check(csvExport.Contains("饭,菜\"\"好\"\"\r\n备注"), "csv escapes quotes commas and newlines");
+            Check(csvExport.Contains("'=1+1"), "csv neutralizes spreadsheet formulas");
+            Throws(() => ExpenseCsv.Create(exportRows, new string[0]), "csv rejects empty month selection");
+            Throws(() => ExpenseCsv.Create(exportRows, new[] { "2026-13" }), "csv rejects invalid month selection");
+            File.WriteAllText(Path.Combine(root, "sample.csv"), csvExport, new System.Text.UTF8Encoding(true));
+
             var syncBase = new TodoState { Items = new List<TodoItem> { Item("one", "2026-12-01"), Item("two", "2026-12-02") } };
             var syncLocal = syncBase.Copy(); syncLocal.Items[0].Title = "local";
             var syncRemote = syncBase.Copy(); syncRemote.Items[1].Done = true;

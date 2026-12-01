@@ -573,7 +573,27 @@ namespace DeskTodo
                 Check(storedIncome.Amount == 10.25m, "income survives disk roundtrip");
                 var incomePanel = Controls<ExpensePanel>(app.Main).First(); incomePanel.ScrollToTop(); app.Main.UpdateLayout();
                 Capture(app.Main, Path.Combine(root, "income-ledger.png"));
-                                string savedId = app.Store.State.Expenses[0].Id;
+
+                Exception exportFailure = null;
+                app.Main.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    var dialog = Application.Current.Windows.OfType<ExpenseExportWindow>().Single();
+                    try
+                    {
+                        var choices = Controls<CheckBox>(dialog).ToList();
+                        Check(choices.Count > 0 && choices.Any(c => c.IsChecked == true), "export defaults to displayed month");
+                        foreach (var choice in choices) choice.IsChecked = false;
+                        Controls<Button>(dialog).First(b => (b.Content as string) == "导出 CSV").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Check(Controls<TextBlock>(dialog).Any(t => t.Text == "请至少勾选一个月份。"), "export validates selection");
+                        foreach (var choice in choices.Take(2)) choice.IsChecked = true;
+                        dialog.UpdateLayout(); Capture(dialog, Path.Combine(root, "expense-export.png"));
+                    }
+                    catch (Exception ex) { exportFailure = ex; }
+                    finally { dialog.Close(); }
+                }));
+                Controls<Button>(app.Main).First(b => (b.Content as string) == "导出账单").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (exportFailure != null) throw exportFailure;
+                string savedId = app.Store.State.Expenses[0].Id;
                 app.Main.SelectPage("月历"); app.Main.UpdateLayout(); Check(app.Main.CalendarCellCount >= 28, "calendar still renders");
                 Check(DataStore.ReadState(Path.Combine(app.Store.DirectoryPath, "tasks.json")).Expenses.Any(e => e.Id == savedId), "expense persists on disk");
                 File.WriteAllText(Path.Combine(root, "ui-report.txt"), "EXPENSES PASS: " + passed); app.Exit();

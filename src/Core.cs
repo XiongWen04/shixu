@@ -139,6 +139,34 @@ namespace DeskTodo
         }
     }
 
+    public static class ExpenseCsv
+    {
+        public static string Create(IEnumerable<ExpenseRecord> records, IEnumerable<string> months)
+        {
+            var selected = new HashSet<string>(months);
+            DateTime parsed;
+            if (selected.Count == 0 || selected.Any(m => !DateTime.TryParseExact(m, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)))
+                throw new InvalidDataException("请选择有效月份。");
+            var csv = new System.Text.StringBuilder("日期,收支类型,金额（元）,净支出（元）,分类,餐次,备注\r\n");
+            foreach (var record in records.Where(r => selected.Contains(r.Date.Substring(0, 7))).OrderBy(r => r.Date))
+            {
+                record.Validate();
+                csv.Append(String.Join(",", new[] { Cell(record.Date), Cell(record.IsIncome ? "收入" : "支出"),
+                    record.Amount.ToString("0.00", CultureInfo.InvariantCulture), record.BalanceDebit.ToString("0.00", CultureInfo.InvariantCulture),
+                    Cell(record.Category), Cell(record.Category == "餐饮" ? record.Meal ?? "其他" : ""), Cell(record.Note) })).Append("\r\n");
+            }
+            return csv.ToString();
+        }
+        static string Cell(string value)
+        {
+            value = value ?? "";
+            // Prevent spreadsheet formulas in user-supplied text, including leading whitespace.
+            string trimmed = value.TrimStart();
+            if (trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) value = "'" + value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+    }
+
     public class ExpenseSummary
     {
         public List<ExpenseRecord> Records;

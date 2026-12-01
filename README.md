@@ -1,14 +1,14 @@
-# 拾序 Shixu
+﻿# 拾序 Shixu
 
 <img src="src/AppLogo.png" alt="拾序图标" width="80">
 
 **拾序是一款 Windows 桌面工具，用来安排待办、记录学习时间和管理日常收支。** 你可以在月历上排课程和截止日期，开一个计时专注学习，结束后回看实际学习时长。日常记账和综测加分也有各自的页面。
 
-数据保存在本机，登录后可手动与自己的云端账号双向同步待办。当前版本为 **v2.13.1**，提供 Windows x64 便携包。
+数据保存在本机，登录后可手动与自己的云端账号双向同步待办。当前版本为 **v2.14.0**，提供 Windows x64 便携包。
 
 **Mac / 浏览器访问：[打开拾序网页版](https://shixu-web.pages.dev/)**。网页版 v1.0.0 支持已有账号登录、记住我、本地使用、今天/全部/月历、待办编辑和手动双向同步。Windows 和网页使用同一账号，在两端分别点击「同步待办」即可交换变化。本机和云端都保留数据；学习、记账和独立综测仍在 Windows 端使用。
 
-[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.13.1/Shixu-v2.13.1-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
+[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.14.0/Shixu-v2.14.0-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
 ![拾序月历，左侧是整月日程，右侧是所选日的待办](docs/screenshots/calendar.png)
 
@@ -51,6 +51,10 @@ Mac 用 Safari 或 Chrome 打开 [shixu-web.pages.dev](https://shixu-web.pages.d
 ![学习计时卡片、每日目标和学习记录](docs/screenshots/focus-dashboard.png)
 
 ### 收支记账
+
+点击页面右上角「导出账单」，勾选一个或多个月份，即可导出 CSV 给表格或分析软件使用。逐笔包含日期、收支类型、金额、净支出、分类、餐次和备注。
+
+![选择月份导出账单](docs/screenshots/expense-export.png)
 
 在「记账 → 记一笔」里选择支出或收入，填写金额、日期和可选备注。餐饮支出可细分早饭、午饭、晚饭和其他。当天支出 30 元、收入 20 元时，顶部今日支出、月历当天格和当天汇总都显示 **10 元净支出**，逐笔明细分别显示扣款和入账。
 

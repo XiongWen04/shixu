@@ -11,6 +11,47 @@ using System.Windows.Media;
 
 namespace DeskTodo
 {
+    public class ExpenseExportWindow : Window
+    {
+        public ExpenseExportWindow(AppController app, DateTime selectedDate)
+        {
+            Title = "导出账单"; Width = 440; Height = 480; MinWidth = 380; MinHeight = 320; Ui.Icon(this);
+            SourceInitialized += (s, e) => NativeDesktop.DarkTitle(this, app.Settings.Theme == "dark");
+            var root = new DockPanel { Margin = new Thickness(24) }; Content = root;
+            var footer = new StackPanel(); DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+            var error = Ui.Text("", 12, "Danger"); footer.Children.Add(error);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            footer.Children.Add(buttons); buttons.Children.Add(Ui.Button("取消", Close));
+            var months = app.Store.State.Expenses.Select(r => r.Date.Substring(0, 7)).Distinct().OrderByDescending(m => m).ToList();
+            var choices = new List<CheckBox>();
+            buttons.Children.Add(Ui.Button("导出 CSV", () =>
+            {
+                var selected = choices.Where(c => c.IsChecked == true).Select(c => (string)c.Content).ToList();
+                if (selected.Count == 0) { error.Text = "请至少勾选一个月份。"; return; }
+                var picker = new Microsoft.Win32.SaveFileDialog { Title = "导出账单", Filter = "CSV 账单|*.csv", DefaultExt = ".csv", AddExtension = true, FileName = "拾序账单-" + selected.Min() + (selected.Count > 1 ? "_至_" + selected.Max() : "") + ".csv" };
+                if (picker.ShowDialog(this) != true) return;
+                try
+                {
+                    if (!String.Equals(System.IO.Path.GetExtension(picker.FileName), ".csv", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("请选择 .csv 文件。");
+                    System.IO.File.WriteAllText(picker.FileName, ExpenseCsv.Create(app.Store.State.Expenses, selected), new System.Text.UTF8Encoding(true));
+                    MessageBox.Show(this, "已导出所选月份的收支明细。", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information); Close();
+                }
+                catch (Exception ex) { error.Text = "导出失败：" + ex.Message; }
+            }, "Primary"));
+            var fields = new StackPanel(); root.Children.Add(Ui.Scroll(fields));
+            fields.Children.Add(Ui.Text("选择要导出的月份", 20, "Text", true));
+            var hint = Ui.Text("可勾选多个月份，包含逐笔收入和支出。", 12, "Muted"); hint.Margin = new Thickness(0, 8, 0, 16); fields.Children.Add(hint);
+            if (months.Count == 0) fields.Children.Add(Ui.Text("暂无账单，请先记一笔。", 13, "Muted"));
+            foreach (string month in months)
+            {
+                var choice = new CheckBox { Content = month, IsChecked = month == selectedDate.ToString("yyyy-MM", CultureInfo.InvariantCulture), Margin = new Thickness(0, 6, 0, 6) };
+                choice.Checked += (s, e) => error.Text = "";
+                choice.Unchecked += (s, e) => error.Text = "";
+                choices.Add(choice); fields.Children.Add(choice);
+            }
+        }
+    }
+
     public class ExpenseWindow : Window
     {
         public ExpenseWindow(AppController app, ExpenseRecord existing, DateTime? initialDate = null)
