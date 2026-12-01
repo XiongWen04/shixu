@@ -16,7 +16,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("拾序")]
 [assembly: AssemblyProduct("拾序 · 桌面待办")]
-[assembly: AssemblyVersion("2.12.2.0")]
+[assembly: AssemblyVersion("2.13.0.0")]
 
 namespace DeskTodo
 {

@@ -104,6 +104,7 @@ namespace DeskTodo
         public string ProjectHost { get; set; }
         public DateTime ExpiresUtc { get; private set; }
         public string Email { get { return User.Email; } }
+        public string UserId { get { return User.Id; } }
 
         public static SyncLoginSession Read(Stream stream)
         {

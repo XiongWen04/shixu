@@ -4,9 +4,9 @@
 
 **拾序是一款 Windows 桌面工具，用来安排待办、记录学习时间和管理日常收支。** 你可以在月历上排课程和截止日期，开一个计时专注学习，结束后回看实际学习时长。日常记账和综测加分也有各自的页面。
 
-数据保存在本机，日常使用无需账号。当前版本为 **v2.12.2**，提供 Windows x64 便携包。
+数据保存在本机，登录后可手动与自己的云端账号双向同步待办。当前版本为 **v2.13.0**，提供 Windows x64 便携包。
 
-[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.12.2/Shixu-v2.12.2-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
+[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.13.0/Shixu-v2.13.0-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
 ![拾序月历，左侧是整月日程，右侧是所选日的待办](docs/screenshots/calendar.png)
 
@@ -60,11 +60,13 @@
 
 如果双击中文文件名的程序没有反应，可以把程序和配置分别改名为 `Shixu.exe` 和 `Shixu.exe.config`，然后再启动。更多操作见 [使用说明](docs/使用说明.md)。
 
-### 同步账号登录
+### 登录与手动同步
 
-启动时显示小鸟插画登录页，可使用已有账号登录，或点「本地使用」直接进入。登录配置可在「设置 → 数据同步」中导入，会话保留在本次运行中。当前待办保存在本机。
+启动时显示小鸟插画登录页，可使用已有账号登录，或点「本地使用」直接进入。登录配置可在「设置 → 数据同步」中导入，会话保留在本次运行中。待办先保存到本机，点击主界面左下角的「同步待办」后再上传、拉取并合并云端变化。
 
 ![启动登录页提供账号登录和本地使用](docs/screenshots/startup-login.png)
+
+![主界面左下角提供同步待办按钮](docs/screenshots/manual-sync.png)
 
 ## 从源码构建
 

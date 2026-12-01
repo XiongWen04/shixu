@@ -17,6 +17,32 @@ class CoreTests
         Directory.CreateDirectory(root);
         try
         {
+            var syncBase = new TodoState { Items = new List<TodoItem> { Item("one", "2026-12-01"), Item("two", "2026-12-02") } };
+            var syncLocal = syncBase.Copy(); syncLocal.Items[0].Title = "local";
+            var syncRemote = syncBase.Copy(); syncRemote.Items[1].Done = true;
+            var mergedSync = TodoSyncData.Merge(TodoSyncData.From(syncBase), TodoSyncData.From(syncLocal), TodoSyncData.From(syncRemote), null);
+            Check(mergedSync.Items[0].Title == "local" && mergedSync.Items[1].Done, "todo sync merges independent edits");
+            syncRemote.Items[0].Title = "remote";
+            Throws(() => TodoSyncData.Merge(TodoSyncData.From(syncBase), TodoSyncData.From(syncLocal), TodoSyncData.From(syncRemote), null), "todo sync reports concurrent record changes");
+            Check(TodoSyncData.Merge(TodoSyncData.From(syncBase), TodoSyncData.From(syncLocal), TodoSyncData.From(syncRemote), false).Items[0].Title == "remote", "todo sync resolves conflicts explicitly");
+            syncRemote = syncBase.Copy(); syncRemote.Items.RemoveAt(0);
+            Check(TodoSyncData.Merge(TodoSyncData.From(syncBase), TodoSyncData.From(syncBase), TodoSyncData.From(syncRemote), null).Items.Count == 1, "todo sync propagates observed deletions");
+            var notified = syncBase.Copy(); notified.Items[0].NotifiedFor = "2026-12-01 09:00";
+            Check(TodoSyncData.Encode(TodoSyncData.From(notified)) == TodoSyncData.Encode(TodoSyncData.From(syncBase)), "todo sync keeps reminder acknowledgements local");
+            var recurring = new TodoState();
+            Schedule.AddSeries(recurring, Item("repeat", "2026-12-01"), "daily");
+            var secondDevice = recurring.Copy(); secondDevice.Items[0].Id = Guid.NewGuid().ToString("N");
+            var firstSnapshot = TodoSyncData.From(recurring);
+            Check(firstSnapshot.Items[0].Id == TodoSyncData.From(secondDevice).Items[0].Id, "repeat occurrences use stable cross-device identities");
+            var originalId = recurring.Items[0].Id;
+            firstSnapshot.Items[0].Done = true; firstSnapshot.Items[0].CreditPoints = 2;
+            recurring.SetExpenseBalance(100);
+            firstSnapshot.Apply(recurring);
+            Check(recurring.Items[0].Id == originalId && recurring.Credits.Single().SourceTaskId == originalId && recurring.ExpenseBalance == 100, "remote completion retains local IDs and balance while updating linked credit");
+            var restoredState = TodoSyncData.From(recurring);
+            var mergedRepeat = TodoSyncData.Merge(restoredState, restoredState, restoredState, null);
+            mergedRepeat.Apply(recurring);
+            Check(recurring.Credits.Count == 1, "repeated sync does not duplicate linked credits");
             var config = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co/", PublishableKey = "sb_publishable_fixture_client_key_123" };
             Check(config.TokenUrl().AbsoluteUri == "https://abcdefghijklmnopqrst.supabase.co/auth/v1/token?grant_type=password", "sync login targets the configured Supabase Auth endpoint");
             var configPath = Path.Combine(root, "sync-config.json");

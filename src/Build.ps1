@@ -9,7 +9,7 @@ $references = @('System.dll', 'System.Core.dll', 'System.Xaml.dll', 'System.Runt
 $references += @('PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBase.dll') | ForEach-Object { '/reference:' + (Join-Path $framework ('WPF\' + $_)) }
 $skinResources = @('mountain', 'sunlit') | ForEach-Object { '/resource:' + (Join-Path $PSScriptRoot ('Skins\' + $_ + '.png')) + ',Skins.' + $_ + '.png' }
 $skinResources += '/resource:' + (Join-Path $PSScriptRoot 'LoginArt.png') + ',LoginArt.png'
-$files = @('Core.cs', 'Credits.cs', 'Expenses.cs', 'App.cs', 'Ui.cs', 'MainWindow.cs', 'WidgetWindow.cs', 'WidgetSurface.cs', 'NativeDesktop.cs', 'Focus.cs', 'StudyStats.cs', 'SyncLogin.cs', 'LoginWindow.cs', 'UiSmoke.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$files = @('Core.cs', 'Credits.cs', 'Expenses.cs', 'App.cs', 'Ui.cs', 'MainWindow.cs', 'WidgetWindow.cs', 'WidgetSurface.cs', 'NativeDesktop.cs', 'Focus.cs', 'StudyStats.cs', 'SyncLogin.cs', 'TodoSync.cs', 'SyncPanel.cs', 'LoginWindow.cs', 'UiSmoke.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /utf8output ('/out:' + $target) ('/win32manifest:' + (Join-Path $PSScriptRoot 'app.manifest')) ('/win32icon:' + (Join-Path $PSScriptRoot 'App.ico')) ('/resource:' + (Join-Path $PSScriptRoot 'Styles.xaml') + ',Styles.xaml') ('/resource:' + (Join-Path $PSScriptRoot 'App.ico') + ',App.ico') $skinResources $references $files
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app.config') -Destination ($target + '.config') -Force
@@ -17,7 +17,7 @@ Write-Output ('Built: ' + $target)
 if ($TestRoot) {
     New-Item -ItemType Directory -Path $TestRoot -Force | Out-Null
     $testExe = Join-Path $TestRoot 'core-tests.exe'
-    & $compiler /nologo /target:exe /platform:x64 /utf8output /reference:System.Runtime.Serialization.dll ('/out:' + $testExe) (Join-Path $PSScriptRoot 'Core.cs') (Join-Path $PSScriptRoot 'SyncLogin.cs') (Join-Path $PSScriptRoot 'CoreTests.cs')
+    & $compiler /nologo /target:exe /platform:x64 /utf8output /reference:System.Runtime.Serialization.dll ('/out:' + $testExe) (Join-Path $PSScriptRoot 'Core.cs') (Join-Path $PSScriptRoot 'SyncLogin.cs') (Join-Path $PSScriptRoot 'TodoSync.cs') (Join-Path $PSScriptRoot 'CoreTests.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Test build failed' }
     & $testExe $TestRoot
     if ($LASTEXITCODE -ne 0) { throw 'Core tests failed' }

@@ -52,6 +52,7 @@ namespace DeskTodo
             var brand = new StackPanel { Margin = new Thickness(14, 6, 0, 30) }; DockPanel.SetDock(brand, Dock.Top); sidebar.Children.Add(brand);
             var brandRow = new StackPanel { Orientation = Orientation.Horizontal }; brandRow.Children.Add(new Image { Source = Icon, Width = 32, Height = 32, Margin = new Thickness(0, 0, 10, 0) }); brandRow.Children.Add(Ui.Text("拾序", 25, "Text", true)); brand.Children.Add(brandRow); var brandCaption = Ui.Text("个人日程与学习", 10, "Muted"); brandCaption.Margin = new Thickness(2, 8, 0, 0); brand.Children.Add(brandCaption);
             var bottom = new StackPanel { Margin = new Thickness(4, 0, 10, 0) }; DockPanel.SetDock(bottom, Dock.Bottom); sidebar.Children.Add(bottom);
+            var sync = SyncPanel.Button(app, this); sync.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(sync);
             widgetToggle = Ui.Button("桌面小组件", () => app.ToggleWidget(), "Quiet"); widgetToggle.FontSize = 12; widgetToggle.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(widgetToggle);
             Button theme = null; theme = Ui.Button("换肤", () => app.ThemeMenu(theme), "Quiet"); theme.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(theme);
             var settings = Ui.Button("设置", () => { var w = new SettingsWindow(app) { Owner = this }; w.ShowDialog(); }, "Quiet"); settings.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(settings);

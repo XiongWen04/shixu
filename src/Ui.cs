@@ -327,7 +327,13 @@ namespace DeskTodo
             var heading = Ui.Text("数据同步", 15, "Text", true);
             heading.Margin = new Thickness(0, 24, 0, 8);
             fields.Children.Add(heading);
-            fields.Children.Add(Ui.Text("此版本可登录同步账号。待办仍保存在本机。", 12, "Muted"));
+            fields.Children.Add(Ui.Text("修改先保存在本机。点击同步待办，上传并拉取当前账号的待办。", 12, "Muted"));
+            var syncButton = SyncPanel.Button(app, this); syncButton.HorizontalAlignment = HorizontalAlignment.Left;
+            syncButton.Margin = new Thickness(0, 8, 0, 0); fields.Children.Add(syncButton);
+            var syncStatus = Ui.Text(app.SyncStatus ?? "尚未同步", 12, "Muted"); fields.Children.Add(syncStatus);
+            Action syncRefresh = () => syncStatus.Text = app.SyncStatus ?? "尚未同步";
+            Loaded += (s, e) => app.SyncChanged += syncRefresh;
+            Closed += (s, e) => app.SyncChanged -= syncRefresh;
 
             SyncLoginConfig config = null;
             string configError = null;

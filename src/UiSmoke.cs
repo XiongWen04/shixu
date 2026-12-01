@@ -32,6 +32,9 @@ namespace DeskTodo
                 Check(startup.ShowDialog() == true && app.SyncSession == null, "offline startup enters without an account");
                 var window = new SettingsWindow(app);
                 window.Show(); window.UpdateLayout();
+                Check(Controls<Button>(app.Main).Any(b => (b.Content as string) == "同步待办"), "main sidebar exposes manual todo sync");
+                Check(Controls<Button>(window).Any(b => (b.Content as string) == "同步待办"), "settings exposes manual todo sync");
+                Capture(app.Main, Path.Combine(root, "manual-sync.png"));
                 Check(Controls<TextBlock>(window).Any(t => t.Text == "本地模式 · 未配置云端"), "fresh settings use local mode");
                 Check(Controls<PasswordBox>(window).All(p => !p.IsVisible), "unconfigured installation has no active password field");
                 Capture(window, Path.Combine(root, "sync-login.png"));
