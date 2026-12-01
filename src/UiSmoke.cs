@@ -17,6 +17,46 @@ namespace DeskTodo
     static class UiSmoke
     {
         static int passed;
+        public static void RunSyncLogin(AppController app, string root)
+        {
+            try
+            {
+                var window = new SettingsWindow(app);
+                window.Show(); window.UpdateLayout();
+                Check(Controls<TextBlock>(window).Any(t => t.Text == "本地模式 · 未配置云端"), "fresh settings use local mode");
+                Check(Controls<PasswordBox>(window).All(p => !p.IsVisible), "unconfigured installation has no active password field");
+                Capture(window, Path.Combine(root, "sync-login.png"));
+                window.Close();
+
+                var config = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co", PublishableKey = "sb_publishable_fixture_client_key_123" };
+                JsonFile.Write(app.SyncConfigPath, config);
+                window = new SettingsWindow(app);
+                window.Show(); window.UpdateLayout();
+                var password = Controls<PasswordBox>(window).Single();
+                Check(password.IsVisible && AutomationProperties.GetName(password) == "同步账号密码", "configured login uses a named masked password field");
+                Controls<Button>(window).Single(b => (b.Content as string) == "登录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(Controls<TextBlock>(window).Any(t => t.Text == "请输入邮箱和密码。"), "empty credentials are rejected before contacting cloud");
+                window.Close();
+
+                const string result = "{\"access_token\":\"fixture-only\",\"expires_in\":3600,\"user\":{\"id\":\"00000000-0000-0000-0000-000000000001\",\"email\":\"test@example.invalid\"}}";
+                using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(result))) app.SyncSession = SyncLoginSession.Read(stream);
+                app.SyncSession.ProjectHost = config.TokenUrl().Host;
+                window = new SettingsWindow(app);
+                window.Show(); window.UpdateLayout();
+                Check(Controls<TextBlock>(window).Any(t => t.Text.StartsWith("已登录 test@example.invalid")), "same process shows active account in settings");
+                Controls<Button>(window).Single(b => (b.Content as string) == "退出登录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(app.SyncSession == null && Controls<PasswordBox>(window).Single().IsVisible, "sign out clears the account and restores the login form");
+                Check(!File.ReadAllText(app.SyncConfigPath).Contains("fixture-only"), "session token is absent from the local project config");
+                window.Close();
+                File.WriteAllText(Path.Combine(root, "ui-report.txt"), "SYNC LOGIN PASS: " + passed);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(Path.Combine(root, "ui-report.txt"), ex.ToString());
+                Environment.ExitCode = 1;
+            }
+            finally { app.Exit(); }
+        }
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(NativeDesktop.Point point);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flag);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);

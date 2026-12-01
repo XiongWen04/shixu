@@ -1,0 +1,129 @@
+﻿using System;
+using System.IO;
+using System.Net;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace DeskTodo
+{
+    [DataContract]
+    sealed class SyncLoginConfig
+    {
+        [DataMember(Name = "projectUrl", IsRequired = true)] public string ProjectUrl;
+        [DataMember(Name = "publishableKey", IsRequired = true)] public string PublishableKey;
+
+        public static SyncLoginConfig Read(string path)
+        {
+            if (new FileInfo(path).Length > 4096) throw new InvalidDataException("同步配置文件不能超过 4 KB。");
+            var config = JsonFile.Read<SyncLoginConfig>(path);
+            if (config == null) throw new InvalidDataException("同步配置为空。");
+            config.TokenUrl();
+            return config;
+        }
+
+        public Uri TokenUrl()
+        {
+            if (!Regex.IsMatch(ProjectUrl ?? "", @"\Ahttps://[a-z0-9]{20}\.supabase\.co/?\z"))
+                throw new InvalidDataException("请使用 Supabase 项目提供的 HTTPS 地址。");
+            if (!Regex.IsMatch(PublishableKey ?? "", @"\Asb_publishable_[A-Za-z0-9_-]{20,160}\z"))
+                throw new InvalidDataException("配置只能使用以 sb_publishable_ 开头的公开客户端密钥。");
+            return new Uri(ProjectUrl.TrimEnd('/') + "/auth/v1/token?grant_type=password");
+        }
+
+        public SyncLoginSession SignIn(string email, string password, CancellationToken cancellation)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(TokenUrl());
+            request.Method = "POST";
+            request.ContentType = "application/json";
+            request.Accept = "application/json";
+            request.UserAgent = "Shixu/2.12";
+            request.AllowAutoRedirect = false;
+            request.Headers["apikey"] = PublishableKey;
+            request.Timeout = request.ReadWriteTimeout = 12000;
+            using (cancellation.Register(request.Abort))
+            {
+                try
+                {
+                    using (var body = request.GetRequestStream())
+                        new DataContractJsonSerializer(typeof(LoginBody)).WriteObject(body, new LoginBody { Email = email, Password = password });
+                    using (var response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if (response.StatusCode != HttpStatusCode.OK || !response.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("登录服务返回了无效响应。");
+                        using (var stream = response.GetResponseStream())
+                        {
+                            var session = SyncLoginSession.Read(stream);
+                            session.ProjectHost = request.RequestUri.Host;
+                            return session;
+                        }
+                    }
+                }
+                catch (WebException ex)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    using (var response = ex.Response as HttpWebResponse)
+                    {
+                        if (response == null) throw new InvalidOperationException("无法连接登录服务，请检查网络后重试。");
+                        if (response.StatusCode == HttpStatusCode.BadRequest)
+                            throw new InvalidOperationException("登录被拒绝，请检查邮箱、密码与账号状态。");
+                        if (response.StatusCode == HttpStatusCode.Unauthorized)
+                            throw new InvalidOperationException("公开客户端密钥无效，请检查同步配置。");
+                        if ((int)response.StatusCode == 429)
+                            throw new InvalidOperationException("登录请求太频繁，请稍后重试。");
+                        throw new InvalidOperationException("登录服务返回 HTTP " + (int)response.StatusCode + "，请稍后重试。");
+                    }
+                }
+            }
+        }
+
+        [DataContract]
+        sealed class LoginBody
+        {
+            [DataMember(Name = "email")] public string Email;
+            [DataMember(Name = "password")] public string Password;
+        }
+    }
+
+    [DataContract]
+    sealed class SyncLoginSession
+    {
+        [DataMember(Name = "access_token", IsRequired = true)] public string AccessToken { get; private set; }
+        [DataMember(Name = "expires_in", IsRequired = true)] int ExpiresSeconds { get; set; }
+        [DataMember(Name = "user", IsRequired = true)] LoginUser User { get; set; }
+        public string ProjectHost { get; set; }
+        public DateTime ExpiresUtc { get; private set; }
+        public string Email { get { return User.Email; } }
+
+        public static SyncLoginSession Read(Stream stream)
+        {
+            using (var buffer = new MemoryStream())
+            {
+                int count;
+                var chunk = new byte[4096];
+                while ((count = stream.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    if (buffer.Length + count > 65536) throw new InvalidDataException("登录响应超过 64 KB。");
+                    buffer.Write(chunk, 0, count);
+                }
+                buffer.Position = 0;
+                var session = (SyncLoginSession)new DataContractJsonSerializer(typeof(SyncLoginSession)).ReadObject(buffer);
+                Guid userId;
+                if (session == null || String.IsNullOrWhiteSpace(session.AccessToken) || session.ExpiresSeconds < 1 ||
+                    session.User == null || !Guid.TryParse(session.User.Id, out userId) || userId == Guid.Empty ||
+                    String.IsNullOrWhiteSpace(session.User.Email) || session.User.Email.Length > 254)
+                    throw new InvalidDataException("登录服务返回了不完整的会话。");
+                session.ExpiresUtc = DateTime.UtcNow.AddSeconds(session.ExpiresSeconds);
+                return session;
+            }
+        }
+
+        [DataContract]
+        sealed class LoginUser
+        {
+            [DataMember(Name = "id")] public string Id { get; set; }
+            [DataMember(Name = "email")] public string Email { get; set; }
+        }
+    }
+}

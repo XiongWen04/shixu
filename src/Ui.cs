@@ -1,7 +1,10 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -287,6 +290,7 @@ namespace DeskTodo
             }); change.Margin = new Thickness(0, 0, 10, 0); location.Children.Add(change);
             location.Children.Add(Ui.Button("打开文件夹", () => { try { Process.Start("explorer.exe", "\"" + app.Store.DirectoryPath + "\""); } catch (Exception ex) { app.Error("打开文件夹失败", ex); } })); fields.Children.Add(location);
             var hint = Ui.Text("每次修改自动保存，并保留上一份备份。更换位置不会删除原目录的数据。", 12, "Muted"); hint.Margin = new Thickness(0, 10, 0, 0); fields.Children.Add(hint);
+            AddSyncLogin(fields, app);
             var backup = Ui.Text("备份与恢复", 15, "Text", true); backup.Margin = new Thickness(0, 24, 0, 10); fields.Children.Add(backup);
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
             var export = Ui.Button("导出备份…", () =>
@@ -316,6 +320,119 @@ namespace DeskTodo
                 string key = pair[0]; var button = Ui.Button(pair[1], () => app.ChangeTheme(key)); button.Margin = new Thickness(0, 0, 10, 0); themeButtons.Children.Add(button);
             }
             fields.Children.Add(themeButtons);
+        }
+
+        void AddSyncLogin(StackPanel fields, AppController app)
+        {
+            var heading = Ui.Text("数据同步", 15, "Text", true);
+            heading.Margin = new Thickness(0, 24, 0, 8);
+            fields.Children.Add(heading);
+            fields.Children.Add(Ui.Text("此版本可登录同步账号。待办仍保存在本机。", 12, "Muted"));
+
+            SyncLoginConfig config = null;
+            string configError = null;
+            if (File.Exists(app.SyncConfigPath))
+            {
+                try { config = SyncLoginConfig.Read(app.SyncConfigPath); }
+                catch { configError = "同步配置无效，请重新导入。"; }
+            }
+
+            var status = Ui.Text("", 12, "Muted");
+            status.Margin = new Thickness(0, 8, 0, 8);
+            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            fields.Children.Add(status);
+            var configure = new Button();
+            configure.HorizontalAlignment = HorizontalAlignment.Left;
+            fields.Children.Add(configure);
+
+            var form = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            fields.Children.Add(form);
+            form.Children.Add(Ui.Text("邮箱"));
+            var email = new TextBox { MaxLength = 254, Margin = new Thickness(0, 4, 0, 8) };
+            AutomationProperties.SetName(email, "同步账号邮箱");
+            form.Children.Add(email);
+            form.Children.Add(Ui.Text("密码"));
+            var password = new PasswordBox { MaxLength = 1024, Padding = new Thickness(11, 9, 11, 9), Margin = new Thickness(0, 4, 0, 8) };
+            password.SetResourceReference(Control.BackgroundProperty, "Panel");
+            password.SetResourceReference(Control.ForegroundProperty, "Text");
+            password.SetResourceReference(Control.BorderBrushProperty, "Line");
+            AutomationProperties.SetName(password, "同步账号密码");
+            form.Children.Add(password);
+            var login = new Button { Content = "登录" };
+            login.SetResourceReference(FrameworkElement.StyleProperty, "Primary");
+            login.HorizontalAlignment = HorizontalAlignment.Left;
+            form.Children.Add(login);
+            var logout = new Button { Content = "退出登录" };
+            logout.Margin = new Thickness(0, 8, 0, 0);
+            logout.HorizontalAlignment = HorizontalAlignment.Left;
+            fields.Children.Add(logout);
+
+            Action refresh = () =>
+            {
+                string host = config == null ? null : config.TokenUrl().Host;
+                var session = app.SyncSession;
+                if (session != null && (host != session.ProjectHost || session.ExpiresUtc <= DateTime.UtcNow))
+                    app.SyncSession = session = null;
+                form.Visibility = host != null && session == null ? Visibility.Visible : Visibility.Collapsed;
+                logout.Visibility = session == null ? Visibility.Collapsed : Visibility.Visible;
+                configure.Content = host == null ? "导入同步配置…" : "更换同步配置…";
+                AutomationProperties.SetName(configure, (string)configure.Content);
+                status.Text = session != null ? "已登录 " + session.Email + "（有效至 " + session.ExpiresUtc.ToLocalTime().ToString("HH:mm") + "）" :
+                    host != null ? "登录项目 " + host : configError ?? "本地模式 · 未配置云端";
+            };
+
+            configure.Click += (s, e) =>
+            {
+                var picker = new OpenFileDialog { Filter = "同步配置 (*.json)|*.json", CheckFileExists = true };
+                if (picker.ShowDialog(this) != true) return;
+                try
+                {
+                    var next = SyncLoginConfig.Read(picker.FileName);
+                    JsonFile.Write(app.SyncConfigPath, next);
+                    config = next;
+                    app.SyncSession = null;
+                    email.Clear();
+                    password.Clear();
+                    refresh();
+                }
+                catch { status.Text = "导入失败。请检查 JSON 格式、项目地址、公开密钥及设置目录权限。"; }
+            };
+            logout.Click += (s, e) => { app.SyncSession = null; password.Clear(); refresh(); };
+            CancellationTokenSource pending = null;
+            Closed += (s, e) => { if (pending != null) pending.Cancel(); };
+            login.Click += async (s, e) =>
+            {
+                if (pending != null || config == null) return;
+                string address = email.Text.Trim(), secret = password.Password;
+                if (!address.Contains("@") || String.IsNullOrEmpty(secret))
+                {
+                    status.Text = "请输入邮箱和密码。";
+                    return;
+                }
+                var selected = config;
+                pending = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                var attempt = pending;
+                configure.IsEnabled = form.IsEnabled = false;
+                password.Clear();
+                status.Text = "正在登录 " + selected.TokenUrl().Host + "…";
+                try
+                {
+                    var session = await Task.Run(() => selected.SignIn(address, secret, attempt.Token));
+                    attempt.Token.ThrowIfCancellationRequested();
+                    app.SyncSession = session;
+                    refresh();
+                }
+                catch (OperationCanceledException) { status.Text = "登录超时，请检查网络后重试。"; }
+                catch (InvalidOperationException ex) { status.Text = ex.Message; }
+                catch { status.Text = "登录失败，服务响应无效。"; }
+                finally
+                {
+                    pending = null;
+                    attempt.Dispose();
+                    configure.IsEnabled = form.IsEnabled = true;
+                }
+            };
+            refresh();
         }
     }
 }

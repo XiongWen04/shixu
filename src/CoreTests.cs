@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Collections.Generic;
 using DeskTodo;
 
@@ -16,6 +17,23 @@ class CoreTests
         Directory.CreateDirectory(root);
         try
         {
+            var config = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co/", PublishableKey = "sb_publishable_fixture_client_key_123" };
+            Check(config.TokenUrl().AbsoluteUri == "https://abcdefghijklmnopqrst.supabase.co/auth/v1/token?grant_type=password", "sync login targets the configured Supabase Auth endpoint");
+            var configPath = Path.Combine(root, "sync-config.json");
+            JsonFile.Write(configPath, config);
+            Check(SyncLoginConfig.Read(configPath).PublishableKey == config.PublishableKey, "sync login reads public config from local file");
+            var forged = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co.example.org", PublishableKey = config.PublishableKey };
+            Throws(() => forged.TokenUrl(), "sync login rejects foreign config hosts");
+            forged.ProjectUrl = config.ProjectUrl; forged.PublishableKey = "sb_secret_never_store_this";
+            Throws(() => forged.TokenUrl(), "sync login rejects administrator keys");
+            const string reply = "{\"access_token\":\"fixture-token\",\"expires_in\":3600,\"user\":{\"id\":\"00000000-0000-0000-0000-000000000001\",\"email\":\"test@example.invalid\"}}";
+            using (var response = new MemoryStream(Encoding.UTF8.GetBytes(reply)))
+            {
+                var session = SyncLoginSession.Read(response);
+                Check(session.Email == "test@example.invalid" && session.ExpiresUtc > DateTime.UtcNow, "sync login accepts a valid account response");
+            }
+            using (var response = new MemoryStream(Encoding.UTF8.GetBytes("{\"user\":{}}")))
+                Throws(() => SyncLoginSession.Read(response), "sync login rejects incomplete account responses");
             Check(typeof(TodoState).GetField("ExpenseBalanceBase") != null, "state persists balance baseline");
             Check(typeof(TodoState).GetField("Expenses") != null, "state exposes independent expense records");
             Check(typeof(ExpenseRecord).GetField("Meal") != null, "expenses support meal subtype");

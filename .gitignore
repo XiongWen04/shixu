@@ -12,6 +12,7 @@
 **/Backgrounds/
 tasks.json*
 preferences.json*
+sync-config.json*
 *.bak
 *.tmp
 

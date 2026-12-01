@@ -4,9 +4,9 @@
 
 **拾序是一款 Windows 桌面工具，用来安排待办、记录学习时间和管理日常收支。** 你可以在月历上排课程和截止日期，开一个计时专注学习，结束后回看实际学习时长。日常记账和综测加分也有各自的页面。
 
-数据保存在本机，无需注册账号。当前版本为 **v2.11.2**，提供 Windows x64 便携包。
+数据保存在本机，日常使用无需账号。当前版本为 **v2.12.0**，提供 Windows x64 便携包。
 
-[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.11.2/Shixu-v2.11.2-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
+[下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.12.0/Shixu-v2.12.0-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
 ![拾序月历，左侧是整月日程，右侧是所选日的待办](docs/screenshots/calendar.png)
 
@@ -59,6 +59,12 @@
 更新前，请先从托盘退出并备份。把新版本的程序和配置替换到原目录，保留数据、设置、背景以及备份。**导入备份会替换当前数据**，导入前请先导出一份。当前数据格式为 v12，回退到 v2.10.1 或更早版本时需要使用对应的旧备份。
 
 如果双击中文文件名的程序没有反应，可以把程序和配置分别改名为 `Shixu.exe` 和 `Shixu.exe.config`，然后再启动。更多操作见 [使用说明](docs/使用说明.md)。
+
+### 同步账号登录
+
+「设置 → 数据同步」可导入自己的 Supabase 项目配置，再用项目里的邮箱账号登录。登录只验证账号，待办继续保存在本机。便携包初次打开显示本地模式。
+
+![设置页的数据同步区显示本地模式和导入配置入口](docs/screenshots/sync-login.png)
 
 ## 从源码构建
 
