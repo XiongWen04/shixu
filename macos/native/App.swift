@@ -3,7 +3,7 @@ import WebKit
 import UniformTypeIdentifiers
 import Darwin
 import IOKit.pwr_mgt
-import IOKit.message
+import IOKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     var window: NSWindow!

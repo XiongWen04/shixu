@@ -170,7 +170,7 @@ async function ensureSession(){
 }
 $('sync-button').onclick=async()=>{
  if(busy)return;
- if(!session){const login=await choose('当前为本地使用','登录后可使用账号同步。此处的本地待办会继续保留，不会自动混入账号数据。',[['继续本地使用',false],['去登录',true,'primary']]);if(login)showLogin();return;}
+ if(!session){const login=await choose('当前为本地使用','登录后可使用账号同步。此处的本地待办会继续保留，不会自动混入账号数据。',[['继续本地使用',false],['去登录',true,'primary']]);if(login)try{await showLogin();}catch(error){await report(error);}return;}
  busy=true;displayStatus();
  try{
   if(!navigator.locks)throw new Error('当前系统不支持安全同步锁，请更新 macOS。');
@@ -188,7 +188,8 @@ $('settings-open').onclick=showSettings;$('account-open').onclick=showSettings;
 $('export-button').onclick=()=>{
  bridge('exportFile',{name:'拾序-待办备份-'+dayKey()+'.json',text:encodePayload(record.data)}).then(saved=>{if(saved)toast('已导出待办备份');}).catch(report);
 };
-function showLogin(){
+async function showLogin(){
+ if(record)await features.pauseFocus();
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
  $('workspace').hidden=true;$('login').hidden=false;$('password').value='';$('login-message').textContent=configError||'';
 }
