@@ -40,8 +40,11 @@ func check(_ value: @autoclosure () throws -> Bool, file: StaticString = #filePa
         try FileManager.default.createDirectory(at: occupied,withIntermediateDirectories: true)
         try Data("keep".utf8).write(to: occupied.appendingPathComponent("existing"))
         do { _ = try store.migrate(to: occupied); fatalError("occupied migration accepted") } catch StoreError.occupied {}
+        _ = try store.save("local", record: ["tasks":["after migration"]], expected: 2)
         let reopened = try NativeStore(root: root)
-        try check(reopened.data == target)
+        try check((try reopened.load("local") as? [String: Any])?["revision"] as? Int == 3)
+        let sourcePath = root.appendingPathComponent("Data").appendingPathComponent(try store.path("local").lastPathComponent)
+        try check((try NativeStore.read(sourcePath) as? [String: Any])?["revision"] as? Int == 2)
         // Missing primary with a surviving backup must never create empty records/settings.
         let orphan = try store.path("orphan")
         try NativeStore.atomic(["revision": 3], to: orphan.appendingPathExtension("backup"))
