@@ -2,7 +2,16 @@ import Foundation
 import Darwin
 import CryptoKit
 
-enum StoreError: Error { case invalid, conflict, occupied }
+enum StoreError: Error, CustomStringConvertible {
+    case invalid, conflict, occupied
+    var description: String {
+        switch self {
+        case .invalid: return "本机文件无效、备份缺失或文件超过20MB，请保留原文件以便恢复。"
+        case .conflict: return "其他窗口已修改数据，请重新操作。"
+        case .occupied: return "目标目录已有内容，请选择新的空目录。"
+        }
+    }
+}
 final class NativeStore {
     let root: URL
     var data: URL
@@ -18,12 +27,15 @@ final class NativeStore {
             guard !FileManager.default.fileExists(atPath: url.appendingPathExtension("backup").path) else { throw StoreError.invalid }
             return nil
         }
-        let value = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        let bytes = try Data(contentsOf: url)
+        guard bytes.count <= 20 * 1024 * 1024 else { throw StoreError.invalid }
+        let value = try JSONSerialization.jsonObject(with: bytes)
         guard value is [String: Any] else { throw StoreError.invalid }
         return value
     }
     static func atomic(_ object: Any, to url: URL) throws {
         let bytes = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .fragmentsAllowed])
+        guard bytes.count <= 20 * 1024 * 1024 else { throw StoreError.invalid }
         let temporary = url.deletingLastPathComponent().appendingPathComponent(".pending-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temporary) }
         try bytes.write(to: temporary)

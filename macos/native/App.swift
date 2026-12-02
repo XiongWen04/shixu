@@ -2,6 +2,8 @@ import AppKit
 import WebKit
 import UniformTypeIdentifiers
 import Darwin
+import IOKit.pwr_mgt
+import IOKit.message
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     var window: NSWindow!
@@ -12,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     var store: NativeStore!
     var server: LocalServer!
     var instanceFD: Int32 = -1
+    var powerPort: IONotificationPortRef?
+    var powerConnection: io_connect_t = 0
+    var powerNotifier: io_object_t = 0
     var quitPending = false
     var selfTest = false
     let origin = "http://127.0.0.1:47983"
@@ -45,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                 self.web.load(URLRequest(url: URL(string: self.origin + "/")!)); self.showMain()
                 do { if try self.store.settings()["WidgetVisible"] as? Bool == true { try self.showWidget(true) } } catch { self.fail(error) }
             }
-            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+            try registerPowerNotifications()
         } catch { fail(error) }
     }
     func fail(_ error: Error) {
@@ -74,13 +79,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         sender.orderOut(nil); return false
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showMain(); return true }
-    func pause(_ completion: @escaping (Bool) -> Void) {
+    func pause(reportErrors: Bool = true, _ completion: @escaping (Bool) -> Void) {
         guard web != nil else { completion(true); return }
-        web.callAsyncJavaScript("if(typeof window.nativeEvent !== 'function') throw new Error('页面尚未就绪'); await window.nativeEvent('pause'); return true", arguments: [:], in: nil, contentWorld: .page) { result in
-            switch result { case .success: completion(true); case .failure(let error): self.fail(error); completion(false) }
+        web.callAsyncJavaScript("if(typeof window.nativeEvent !== 'function') throw new Error('页面尚未就绪'); await window.nativeEvent('pause'); return true", arguments: [:], in: nil, in: .page) { result in
+            switch result { case .success: completion(true); case .failure(let error): if reportErrors { self.fail(error) } else { fputs("Failed to pause before sleep: \(error)\n", stderr) }; completion(false) }
         }
     }
-    @objc func willSleep() { pause { _ in } }
+    func registerPowerNotifications() throws {
+        powerConnection = IORegisterForSystemPower(Unmanaged.passUnretained(self).toOpaque(), &powerPort, { context, _, message, argument in
+            guard let context = context else { return }
+            let delegate = Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue()
+            let token = Int(bitPattern: argument)
+            if message == UInt32(kIOMessageCanSystemSleep) {
+                IOAllowPowerChange(delegate.powerConnection, token)
+            } else if message == UInt32(kIOMessageSystemWillSleep) {
+                // The power manager waits for this acknowledgement (up to its OS deadline).
+                delegate.pause(reportErrors: false) { _ in IOAllowPowerChange(delegate.powerConnection, token) }
+            }
+        }, &powerNotifier)
+        guard powerConnection != 0, let port = powerPort, let source = IONotificationPortGetRunLoopSource(port) else { throw StoreError.invalid }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source.takeUnretainedValue(), .commonModes)
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        if powerNotifier != 0 { IODeregisterForSystemPower(&powerNotifier) }
+        if powerConnection != 0 { IOServiceClose(powerConnection) }
+        if let port = powerPort { IONotificationPortDestroy(port) }
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if quitPending { return .terminateCancel }; quitPending = true
         pause { ok in self.quitPending = false; NSApp.reply(toApplicationShouldTerminate: ok) }; return .terminateLater
@@ -110,6 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             case "chooseDataDirectory": let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.canCreateDirectories = true; if panel.runModal() == .OK, let url = panel.url { result = try store.migrate(to: url) } else { result = try store.settings() }
             case "openDataDirectory": NSWorkspace.shared.open(store.data); result = true
             case "showWidget": try showWidget(args["visible"] as? Bool ?? true); result = true
+            case "resetWidgetPosition":
+                if widget == nil { try showWidget(false) }
+                widget?.setFrame(NSRect(x: 80, y: 100, width: 310, height: 400), display: true)
+                if !selfTest { widget?.saveFrame(usingName: "ShixuDesktopWidget") }
+                result = true
             case "setWidgetData": updateWidget(args["items"] as? [[String: Any]] ?? []); result = true
             case "notify": notify(title: args["title"] as? String ?? "拾序", body: args["body"] as? String ?? ""); result = true
             default: throw StoreError.invalid
@@ -148,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
     @objc func toggleWidget(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue else { return }; sender.isEnabled = false
-        web.callAsyncJavaScript("return await window.widgetToggle(id, done)", arguments: ["id":id,"done":sender.state == .on], in: nil, contentWorld: .page) { result in sender.isEnabled = true; if case .failure(let error) = result { sender.state = sender.state == .on ? .off : .on; self.fail(error) } }
+        web.callAsyncJavaScript("return await window.widgetToggle(id, done)", arguments: ["id":id,"done":sender.state == .on], in: nil, in: .page) { result in sender.isEnabled = true; if case .failure(let error) = result { sender.state = sender.state == .on ? .off : .on; self.fail(error) } }
     }
     func notify(title: String, body: String) {
         let panel = NSPanel(contentRect: NSRect(x: 0,y: 0,width: 340,height: 110),styleMask: [.titled,.nonactivatingPanel],backing: .buffered,defer: false)
@@ -159,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard selfTest else { return }
-        web.callAsyncJavaScript("await new Promise(r=>setTimeout(r,1000)); if (!document.querySelector('#content')) throw new Error('missing application content'); if (!crypto.subtle || !indexedDB || !navigator.locks) throw new Error('missing browser API'); if (typeof window.macSelfTest !== 'function') throw new Error('missing app self-test'); await window.macSelfTest(); return true", arguments: [:], in: nil, contentWorld: .page) { result in
+        web.callAsyncJavaScript("await new Promise(r=>setTimeout(r,1000)); if (!document.querySelector('#content')) throw new Error('missing application content'); if (!crypto.subtle || !indexedDB || !navigator.locks) throw new Error('missing browser API'); if (typeof window.macSelfTest !== 'function') throw new Error('missing app self-test'); await window.macSelfTest(); return true", arguments: [:], in: nil, in: .page) { result in
             switch result { case .success: print("WKWebView offline secure-origin self-test passed"); exit(0); case .failure(let error): self.fail(error) }
         }
     }
