@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from '../../web/node_modules/jsdom/lib/api.js';
+import {mountFeatures} from '../ui/features.mjs';
+test('feature navigation and safe credit rendering', async()=>{
+ const dom=new JSDOM('<h1 id="page-title"></h1><main id="content"></main>');globalThis.document=dom.window.document;
+ const record={data:{Items:[]},extra:{Expenses:[],Credits:[],FocusHistory:[],ActiveFocus:null,DailyGoalMinutes:0,ExpenseBalanceBase:null}};
+ const api=mountFeatures({getRecord:()=>record,changeExtra:async fn=>fn(record.extra),bridge:async()=>({}),notify:()=>{},escapeHtml:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),dayKey:()=> '2026-12-02'});
+ for(const view of ['focus','stats','expenses','credits','appearance','widget','data'])assert.equal(api.render(view),true);
+ assert.equal(api.render('today'),false);await api.pauseFocus();api.dispose();dom.window.close();
+});
+test('expense direction, meal visibility, CSV months and safe credit source',async()=>{
+ const dom=new JSDOM('<h1 id="page-title"></h1><main id="content"></main>');globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;
+ const record={data:{Items:[]},extra:{Expenses:[],Credits:[],FocusHistory:[],ActiveFocus:null,DailyGoalMinutes:0,ExpenseBalanceBase:null}},calls=[],errors=[];
+ const api=mountFeatures({getRecord:()=>record,changeExtra:async fn=>fn(record.extra),bridge:async(m,a)=>{calls.push([m,a]);return {};},notify:s=>errors.push(s),escapeHtml:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),dayKey:()=> '2026-12-02'});
+ const flush=()=>new Promise(r=>setTimeout(r,5));const click=s=>document.querySelector(s).click();const submit=()=>document.querySelector('dialog form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+ api.render('expenses');click('[data-action="add-expense"]');const category=document.querySelector('[name=Category]');category.value='收入';category.dispatchEvent(new dom.window.Event('change'));assert.equal(document.querySelector('#meal-field').hidden,true);document.querySelector('[name=Amount]').value='12.30';submit();await flush();assert.equal(record.extra.Expenses[0].Category,'收入');assert.equal(record.extra.Expenses[0].Meal,null);
+ click('[data-action=csv]');submit();await flush();assert.ok(calls.some(([m,a])=>m==='exportFile'&&a.text.includes('12.30')));
+ record.extra.Credits.push({Id:'abc',Title:'<img src=x onerror=x>',Date:'2026-12-02',Points:'2.5',SourceTaskId:'linked'});api.render('credits');assert.equal(document.querySelector('#content img'),null);assert.match(document.querySelector('#content').textContent,/来自待办/);assert.deepEqual(errors,[]);api.dispose();dom.window.close();
+});
+test('focus DOM starts pauses resumes and records early finish without task mutation',async()=>{
+ const dom=new JSDOM('<h1 id="page-title"></h1><main id="content"></main>');globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;
+ const record={data:{Items:[]},extra:{Expenses:[],Credits:[],FocusHistory:[],ActiveFocus:null,DailyGoalMinutes:0,ExpenseBalanceBase:null}},errors=[];
+ const api=mountFeatures({getRecord:()=>record,changeExtra:async fn=>fn(record.extra),bridge:async()=>({}),notify:s=>errors.push(s),escapeHtml:s=>String(s),dayKey:()=> '2026-12-02'});const flush=()=>new Promise(r=>setTimeout(r,5));
+ api.render('focus');document.querySelector('[data-action=start]').click();document.querySelector('dialog form').dispatchEvent(new dom.window.Event('submit',{cancelable:true}));await flush();assert.ok(record.extra.ActiveFocus);document.querySelector('[data-action=pause]').click();await flush();assert.ok(document.querySelector('[data-action=resume]'));document.querySelector('[data-action=resume]').click();await flush();document.querySelector('[data-action=finish]').click();await flush();assert.equal(record.extra.ActiveFocus,null);assert.equal(record.extra.FocusHistory.length,1);assert.equal(record.extra.FocusHistory[0].Completed,false);assert.equal(record.data.Items.length,0);assert.deepEqual(errors,[]);api.dispose();dom.window.close();
+});

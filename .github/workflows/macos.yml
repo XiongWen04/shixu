@@ -1,0 +1,34 @@
+name: Build macOS client
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web test dependencies
+        run: npm ci --prefix web
+      - name: Web regression checks
+        run: npm test --prefix web
+      - name: Mac business and bundle checks
+        run: node --test macos/tests/*.test.mjs
+      - name: Obtain public browser configuration
+        run: curl --fail --silent --show-error --location https://shixu-web.pages.dev/config.json -o "$RUNNER_TEMP/shixu-public-config.json"
+      - name: Compile, native tests, WKWebView check and package
+        run: bash macos/build.sh "$RUNNER_TEMP/shixu-public-config.json" "$RUNNER_TEMP/shixu-release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shixu-mac-arm64
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/shixu-release/拾序-mac-arm64.app.zip
+            ${{ runner.temp }}/shixu-release/拾序-mac-arm64.dmg
+            ${{ runner.temp }}/shixu-release/SHA256SUMS.txt
