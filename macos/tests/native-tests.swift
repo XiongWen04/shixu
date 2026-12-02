@@ -3,6 +3,21 @@ import Foundation
 func check(_ value: @autoclosure () throws -> Bool) throws { let ok = try value(); precondition(ok) }
 @main struct NativeTests {
     static func main() throws {
+        // The disabled vault exercises validation without touching any user/CI Keychain.
+        let vault = LoginVault(enabled: false)
+        try check(try vault.load() == nil)
+        try vault.clear()
+        let login: [String: Any] = ["url": "https://abcdefghijklmnopqrst.supabase.co", "remember": true,
+            "password": "must-not-persist", "session": ["access_token": "fake-access", "refresh_token": "fake-refresh",
+            "expires_at": 1900000000, "user": ["id": "00000000-0000-4000-8000-000000000001", "email": "synthetic@example.invalid"]]]
+        let sanitized = try LoginVault.validated(login)
+        try check(sanitized["password"] == nil)
+        try vault.save(login)
+        try check(try vault.load() == nil)
+        var invalidLogin = login; invalidLogin["url"] = "https://attacker.invalid"
+        do { try vault.save(invalidLogin); fatalError("invalid login host accepted") } catch LoginVaultError.invalidSession {}
+        invalidLogin = login; invalidLogin["password"] = String(repeating: "x", count: 70000)
+        do { try vault.save(invalidLogin); fatalError("oversized session accepted") } catch LoginVaultError.invalidSession {}
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("shixu-native-tests-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try NativeStore(root: root)

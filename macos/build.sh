@@ -18,10 +18,10 @@ for size in 16 32 128 256 512; do
   sips -z "$twice" "$twice" src/AppLogo.png --out "$ICON/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICON" -o "$APP/Contents/Resources/AppIcon.icns"
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -O -framework AppKit -framework WebKit -framework Network -framework IOKit macos/native/Store.swift macos/native/Server.swift macos/native/App.swift -o "$APP/Contents/MacOS/拾序"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -O -import-objc-header macos/native/PowerConstants.h -framework AppKit -framework WebKit -framework Network -framework IOKit -framework Security macos/native/Store.swift macos/native/Server.swift macos/native/Login.swift macos/native/App.swift -o "$APP/Contents/MacOS/拾序"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -framework Network macos/native/Store.swift macos/native/Server.swift macos/tests/native-tests.swift -o "$OUT/native-tests"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -framework Network -framework Security macos/native/Store.swift macos/native/Server.swift macos/native/Login.swift macos/tests/native-tests.swift -o "$OUT/native-tests"
 "$OUT/native-tests"
 "$APP/Contents/MacOS/拾序" --self-test-root "$OUT/self-test-$(uuidgen)" &
 pid=$!

@@ -18,6 +18,8 @@ test('assembled Mac app can quit at login and use all offline pages with native 
  const records=new Map();window.webkit={messageHandlers:{native:{postMessage({id,method,args}){setImmediate(()=>{try{
   let result=null;
   if(method==='getSettings')result={};
+  else if(method==='loadLogin')result=null;
+  else if(method==='clearLogin')result=true;
   else if(method==='loadRecord')result=structuredClone(records.get(args.key)||null);
   else if(method==='saveRecord'){const current=records.get(args.key);if((current?.revision??0)!==args.expectedRevision)throw Error('stale write');result={...structuredClone(args.record),revision:args.expectedRevision+1};records.set(args.key,result);}
   else if(method==='setWidgetData')result=true;

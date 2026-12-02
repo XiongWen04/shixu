@@ -90,9 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             guard let context = context else { return }
             let delegate = Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue()
             let token = Int(bitPattern: argument)
-            if message == UInt32(kIOMessageCanSystemSleep) {
+            if message == shixuCanSystemSleep() {
                 IOAllowPowerChange(delegate.powerConnection, token)
-            } else if message == UInt32(kIOMessageSystemWillSleep) {
+            } else if message == shixuSystemWillSleep() {
                 // The power manager waits for this acknowledgement (up to its OS deadline).
                 delegate.pause(reportErrors: false) { _ in IOAllowPowerChange(delegate.powerConnection, token) }
             }
@@ -124,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         do {
             var result: Any? = nil
             switch method {
+            case "loadLogin": result = try LoginVault(enabled: !selfTest).load()
+            case "saveLogin":
+                guard let value = args["value"] as? [String: Any] else { throw LoginVaultError.invalidSession }
+                try LoginVault(enabled: !selfTest).save(value); result = true
+            case "clearLogin": try LoginVault(enabled: !selfTest).clear(); result = true
             case "loadRecord": guard let key = args["key"] as? String else { throw StoreError.invalid }; result = try store.load(key)
             case "saveRecord": guard let key = args["key"] as? String, let record = args["record"] as? [String: Any], let expected = args["expectedRevision"] as? Int else { throw StoreError.invalid }; result = try store.save(key, record: record, expected: expected)
             case "getSettings": result = try store.settings()

@@ -36,10 +36,11 @@ function choose(title,text,options=[['确定',true,'primary']]){
  });
 }
 async function report(error){await choose('操作未完成',error.message||'操作失败，已保存的数据仍然保留。');}
-function storedSession(){try{return JSON.parse(localStorage.getItem('shixu-login')||sessionStorage.getItem('shixu-login')||'null');}catch{return null;}}
-function persistSession(){
+async function storedSession(){const saved=await bridge('loadLogin');if(saved)return saved;try{return JSON.parse(sessionStorage.getItem('shixu-login')||'null');}catch{return null;}}
+async function persistSession(){
  localStorage.removeItem('shixu-login');sessionStorage.removeItem('shixu-login');
- if(session)(remember?localStorage:sessionStorage).setItem('shixu-login',JSON.stringify({url:cloud.url,remember,session}));
+ if(session&&remember)await bridge('saveLogin',{value:{url:cloud.url,remember:true,session}});
+ else{await bridge('clearLogin');if(session)sessionStorage.setItem('shixu-login',JSON.stringify({url:cloud.url,remember:false,session}));}
 }
 function displayStatus(){
  $('sync-status').textContent=session?(record?.lastSuccess?'已保存在本机 · 上次同步 '+new Date(record.lastSuccess).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'已保存在本机 · 点击同步待办，获取其他设备的数据'):'本地使用 · 待办只保存在这台 Mac';
@@ -166,7 +167,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.datase
 $('add-button').onclick=()=>openEditor();
 async function ensureSession(){
  if(!session)throw new Error('请先登录，再同步待办。');
- if(session.expires_at<=Date.now()/1000+60){const priorId=session.user.id,next=await cloud.refresh(session.refresh_token);if(next.user.id!==priorId)throw new Error('刷新账号发生变化，请重新登录。');session=next;persistSession();}
+ if(session.expires_at<=Date.now()/1000+60){const priorId=session.user.id,next=await cloud.refresh(session.refresh_token);if(next.user.id!==priorId)throw new Error('刷新账号发生变化，请重新登录。');session=next;await persistSession();}
 }
 $('sync-button').onclick=async()=>{
  if(busy)return;
@@ -196,16 +197,16 @@ async function showLogin(){
 $('switch-account').onclick=async()=>{
  if(busy)return;const yes=await choose(session?'退出登录':'返回登录页','这台 Mac已保存的待办会继续保留；不同账号与本地使用模式分别保存。',[['取消',false],['继续',true,'primary']]);if(!yes)return;
  try{await features.pauseFocus();}catch(error){await report(error);return;}
- const old=session;session=null;persistSession();if(old)cloud.logout(old);showLogin();
+ const old=session;session=null;await persistSession();if(old)cloud.logout(old);await showLogin();
 };
 $('login-form').onsubmit=async e=>{
  e.preventDefault();if(busy)return;busy=true;$('login-submit').disabled=$('local-use').disabled=true;$('login-message').textContent='正在登录…';
  try{
  if(!cloud)throw new Error(configError||'同步服务尚未配置。');
-  const next=await cloud.login($('email').value.trim(),$('password').value);remember=$('remember').checked;await enter(next);persistSession();$('password').value='';
- }catch(error){$('login-message').textContent=error.message;}finally{busy=false;$('login-submit').disabled=!cloud||!storageReady;$('local-use').disabled=!storageReady;if(record)displayStatus();}
+  const next=await cloud.login($('email').value.trim(),$('password').value);remember=$('remember').checked;await enter(next);await persistSession();$('password').value='';
+ }catch(error){if(!$('workspace').hidden)await report(error);else $('login-message').textContent=error.message;}finally{busy=false;$('login-submit').disabled=!cloud||!storageReady;$('local-use').disabled=!storageReady;if(record)displayStatus();}
 };
-$('local-use').onclick=async()=>{if(busy)return;try{await enter(null);session=null;persistSession();}catch(error){$('login-message').textContent=error.message;}};
+$('local-use').onclick=async()=>{if(busy)return;try{await enter(null);session=null;await persistSession();}catch(error){if(!$('workspace').hidden)await report(error);else $('login-message').textContent=error.message;}};
 channel.onmessage=async e=>{if(e.data===key&&!busy&&record){try{record=await readRecord(key);if(!$('workspace').hidden)render();}catch(error){report(error);}}};
 window.addEventListener('online',displayStatus);window.addEventListener('offline',displayStatus);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'&&!$('workspace').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();openEditor();}});
@@ -215,7 +216,7 @@ async function start(){
  try{const response=await fetch('./config.json',{cache:'no-store'});if(!response.ok)throw new Error();cloud=new Cloud(await response.json());}
  catch{configError='同步服务尚未配置，可以先选择本地使用。';}
  $('login-message').textContent=configError;$('login-submit').disabled=!cloud;
- const saved=storedSession();
+ let saved=null;try{saved=await storedSession();}catch(error){$('login-message').textContent='无法恢复记住的登录，可重新登录或本地使用。'+error.message;}
  if(cloud&&saved?.url===cloud.url&&saved.session?.user?.id&&saved.session.refresh_token){
   remember=!!saved.remember;$('email').value=saved.session.user.email??'';$('remember').checked=remember;
   // Restore local account immediately; renew the session only when the user syncs.
