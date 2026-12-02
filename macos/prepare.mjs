@@ -14,6 +14,7 @@ export async function prepare({output,config}){
  html=html.replace('</nav>',nav.map(([view,label,icon])=>`<button data-view="${view}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')+'</nav>');
  html=html.replace('</head>','<meta name="shixu-desktop" content="mac"><link rel="stylesheet" href="features.css"></head>');
  html=html.replace('这是Windows','这是Mac').replaceAll('此浏览器','这台 Mac').replaceAll('当前浏览器','这台 Mac').replaceAll('浏览器本机','Mac 本机').replaceAll('网页版','Mac 版');
+ html=html.replace('<small>WEB</small>','<small>MAC</small>').replace('aria-label="设置与备份"','aria-label="账号与同步"').replace('<span class="nav-label">设置与备份</span>','<span class="nav-label">账号与同步</span>');
  html=html.replace('网页保留提醒设置；到点通知请使用正在运行的 Windows 客户端。','到点提醒需要拾序保持运行。').replace('学习、记账和独立综测记录继续保存在 Windows 上。','学习、记账和独立综测数据保存在这台 Mac，暂不参与云端同步。');
  html=html.replace('完成状态同步到 Windows 后，按原有规则调整关联分数。','完成后计入本机综测；撤销完成会撤回关联分数。');
  html=html.replace('清理网站数据或使用无痕窗口可能丢失本机副本，请定期导出备份。','数据保存在应用的本机目录，请定期导出完整备份。');

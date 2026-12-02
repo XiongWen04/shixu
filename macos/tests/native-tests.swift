@@ -1,6 +1,8 @@
 import Foundation
 
-func check(_ value: @autoclosure () throws -> Bool) throws { let ok = try value(); precondition(ok) }
+func check(_ value: @autoclosure () throws -> Bool, file: StaticString = #filePath, line: UInt = #line) throws {
+    guard try value() else { fputs("Native assertion failed at \(file):\(line)\n", stderr); exit(1) }
+}
 @main struct NativeTests {
     static func main() throws {
         // The disabled vault exercises validation without touching any user/CI Keychain.
