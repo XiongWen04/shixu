@@ -4,7 +4,7 @@
 
 ## 安装与首次使用
 
-1. 从 [Mac 发布页](https://github.com/XiongWen04/shixu/releases/tag/mac-v1.0.0) 下载 DMG。
+1. 从 [Mac 发布页](https://github.com/XiongWen04/shixu/releases/tag/mac-v1.0.1) 下载 DMG。
 2. 打开 DMG，把「拾序」拖入 Applications，再从「应用程序」启动。请不要长期从 DMG 内运行。
 3. 使用已有账号登录，或选择「本地使用」。没有注册入口。
 4. 与 Windows 联动：两端使用同一账号，在 Windows 点击「同步待办」，Mac 再点击「同步待办」；反向修改时按相反顺序操作。
