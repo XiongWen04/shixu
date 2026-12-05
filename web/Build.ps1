@@ -12,7 +12,7 @@ if (Test-Path -LiteralPath $OutputPath) {
 $files = @('index.html','style.css','app.mjs','core.mjs','api.mjs','storage.mjs','sw.js','_headers')
 foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $OutputPath $file) }
 New-Item -ItemType Directory -Path (Join-Path $OutputPath 'assets') | Out-Null
-foreach ($file in @('logo.png','login.png','login-logo.png')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('assets\' + $file)) -Destination (Join-Path $OutputPath ('assets\' + $file)) }
+foreach ($file in @('logo.png','login.png')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('assets\' + $file)) -Destination (Join-Path $OutputPath ('assets\' + $file)) }
 $public = [ordered]@{ projectUrl = $config.projectUrl.TrimEnd('/'); publishableKey = $config.publishableKey }
 [IO.File]::WriteAllText((Join-Path $OutputPath 'config.json'), ($public | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
 Write-Output ('Static site ready: ' + $OutputPath)

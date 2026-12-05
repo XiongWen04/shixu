@@ -9,19 +9,18 @@
 <body>
  <main id="login" class="login-screen">
   <section class="login-card" aria-label="登录拾序">
-   <div class="login-art"><img class="login-illustration" src="assets/login.png" alt="拾序：拾起日常的秩序，待办、月历与专注计时"></div>
-   <div class="login-form-wrap"><img class="form-logo" src="assets/login-logo.png" alt="拾序"><h2>欢迎回来</h2><p class="muted login-intro">登录拾序，让待办在设备间同步</p>
+   <div class="login-art"><img src="assets/login.png" alt="小鸟站在笔记本上，身旁是一株新芽"><div class="art-heading"><h1>拾序</h1><p>拾起日常的秩序</p></div></div>
+   <div class="login-form-wrap"><div class="eyebrow">SHIXU · 日常有序</div><h2>欢迎回来</h2><p class="muted login-intro">把今天安排好，让生活慢慢有序。</p>
     <form id="login-form">
      <label for="email">邮箱</label><input id="email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱" maxlength="254" required>
      <label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
-     <button id="login-password-toggle" type="button" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
      <label class="check remember"><input id="remember" type="checkbox">记住我<span class="muted">仅在自己的设备上勾选</span></label>
      <p id="login-message" class="form-message" role="status" aria-live="polite">正在准备本机存储…</p>
      <button id="login-submit" class="primary wide" type="submit">登录</button>
     </form>
-    <div class="login-divider">或</div><button id="local-use" class="outline wide" type="button">本地使用</button><p class="local-hint muted">离线使用，数据保存在这台设备</p><p class="local-hint muted">云端目前仅同步待办</p>
+    <button id="local-use" class="outline wide" type="button">本地使用</button><p class="local-hint muted">无需登录，待办只保存在这台设备。</p>
    </div>
-  </section>
+  </section><p class="login-footer">今天的小事，也值得好好安放。</p>
  </main>
  <div id="workspace" class="workspace" hidden>
   <aside class="sidebar"><div class="brand"><img src="assets/logo.png" alt=""><span>拾序</span><small>WEB</small></div>

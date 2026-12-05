@@ -197,6 +197,3 @@ async function start(){
  if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 start();
-
-const revealLogin=document.getElementById("login-password-toggle");
-revealLogin?.addEventListener("click",()=>{const field=document.getElementById("password");const show=field.type==="password";field.type=show?"text":"password";revealLogin.setAttribute("aria-label",show?"隐藏密码":"显示密码");revealLogin.setAttribute("aria-pressed",String(show));});

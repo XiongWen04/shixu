@@ -253,6 +253,3 @@ const reminders=setInterval(async()=>{
 },15000);
 window.addEventListener('pagehide',()=>{clearInterval(reminders);channel.close();});
 start().then(()=>{window.__shixuReady=true;});
-
-const revealLogin=document.getElementById("login-password-toggle");
-revealLogin?.addEventListener("click",()=>{const field=document.getElementById("password");const show=field.type==="password";field.type=show?"text":"password";revealLogin.setAttribute("aria-label",show?"隐藏密码":"显示密码");revealLogin.setAttribute("aria-pressed",String(show));});

@@ -46,6 +46,9 @@ namespace DeskTodo
             Place(canvas, Ui.Text("邮箱", 22, "Text", true), 852, 337, 520, 34);
             var email = new TextBox { MaxLength = 254, FontSize = 23, Padding = new Thickness(18, 10, 18, 10) };
             AutomationProperties.SetName(email, "登录邮箱"); Place(canvas, email, 852, 376, 520, 54);
+            var emailHint = Ui.Text("输入邮箱地址", 23, "Muted"); emailHint.Opacity = 0.65; emailHint.IsHitTestVisible = false;
+            Place(canvas, emailHint, 870, 386, 470, 34);
+            email.TextChanged += (s, e) => { emailHint.Visibility = email.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
             Place(canvas, Ui.Text("密码", 22, "Text", true), 852, 451, 520, 34);
             var password = new PasswordBox { MaxLength = 1024, FontSize = 23, Padding = new Thickness(18, 10, 54, 10) };
             password.SetResourceReference(Control.ForegroundProperty, "Text");

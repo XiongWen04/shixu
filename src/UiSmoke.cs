@@ -42,7 +42,7 @@ namespace DeskTodo
 
                 var config = new SyncLoginConfig { ProjectUrl = "https://abcdefghijklmnopqrst.supabase.co", PublishableKey = "sb_publishable_fixture_client_key_123" };
                 JsonFile.Write(app.SyncConfigPath, config);
-                startup = new LoginWindow(app) { Width = 800, Height = 600 };
+                startup = new LoginWindow(app);
                 startup.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     Check(Controls<Button>(startup).Single(b => (b.Content as string) == "登录").IsEnabled, "configured startup offers account login");
@@ -50,7 +50,20 @@ namespace DeskTodo
                     Check(Controls<TextBlock>(startup).Any(t => t.Text == "请输入邮箱和密码。"), "startup validates empty credentials");
                     Check(Controls<PasswordBox>(startup).Single().IsVisible, "masked password field fits the minimum login window");
                     Check(Controls<CheckBox>(startup).Any(b => (b.Content as string) == "记住我"), "startup login exposes remember me");
+                    var masked = Controls<PasswordBox>(startup).Single(); masked.Password = "fixture-visible-only";
+                    Controls<Button>(startup).Single(b => AutomationProperties.GetName(b) == "显示密码").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var revealed = Controls<TextBox>(startup).Single(b => b.Text == "fixture-visible-only");
+                    Check(revealed.IsVisible, "password visibility toggle reveals only on request");
+                    revealed.Text = "fixture-edited";
+                    Controls<Button>(startup).Single(b => AutomationProperties.GetName(b) == "隐藏密码").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(masked.Password == "fixture-edited" && Controls<TextBox>(startup).Count() == 1, "hiding password preserves edits and removes plaintext field");
+                    masked.Clear();
                     Capture(startup, Path.Combine(root, "startup-login-configured.png"));
+                    startup.Width = startup.MinWidth; startup.Height = startup.MinHeight; startup.UpdateLayout();
+                    var offline = Controls<Button>(startup).Single(b => (b.Content as string) == "本地使用");
+                    var bounds = offline.TransformToAncestor(startup).TransformBounds(new Rect(offline.RenderSize));
+                    Check(bounds.Bottom <= startup.ActualHeight && bounds.Right <= startup.ActualWidth, "offline action stays inside the minimum login window");
+                    Capture(startup, Path.Combine(root, "startup-login-minimum.png"));
                     startup.Close();
                 }));
                 Check(startup.ShowDialog() != true && app.SyncSession == null, "closing startup preserves local mode without signing in");

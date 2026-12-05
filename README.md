@@ -6,9 +6,9 @@
 
 数据保存在本机，登录后可手动与自己的云端账号双向同步待办。当前版本为 **v2.14.2**，提供 Windows x64 便携包。
 
-**浏览器访问：[打开拾序网页版](https://shixu-web.pages.dev/)**。网页版 v1.0.2 支持已有账号登录、记住我、本地使用、今天/全部/月历、待办编辑和手动双向同步。Windows、Mac 和网页使用同一账号，在各端分别点击「同步待办」即可交换变化。本机和云端都保留数据；网页版暂不提供学习、记账和独立综测。
+**浏览器访问：[打开拾序网页版](https://shixu-web.pages.dev/)**。网页版 v1.0.1 支持已有账号登录、记住我、本地使用、今天/全部/月历、待办编辑和手动双向同步。Windows、Mac 和网页使用同一账号，在各端分别点击「同步待办」即可交换变化。本机和云端都保留数据；网页版暂不提供学习、记账和独立综测。
 
-**Mac 独立安装版：[下载 Apple Silicon 版](https://github.com/XiongWen04/shixu/releases/tag/mac-v1.0.2)**（macOS 14+）。Mac v1.0.2 已加入待办、学习计时与统计、收支记账与账单导出、综测、换肤、桌面组件及完整备份，内置页面和本地保存。Windows 版仍为 v2.14.2；云端目前仅同步待办。Mac 安装包尚未进行 Apple Developer ID 公证，首次运行说明和功能边界见 [Mac 使用说明](macos/README.md)。
+**Mac 独立安装版：[下载 Apple Silicon 版](https://github.com/XiongWen04/shixu/releases/tag/mac-v1.0.1)**（macOS 14+）。Mac v1.0.1 已加入待办、学习计时与统计、收支记账与账单导出、综测、换肤、桌面组件及完整备份，内置页面和本地保存。Windows 版仍为 v2.14.2；云端目前仅同步待办。Mac 安装包尚未进行 Apple Developer ID 公证，首次运行说明和功能边界见 [Mac 使用说明](macos/README.md)。
 
 [下载便携版](https://github.com/XiongWen04/shixu/releases/download/v2.14.2/Shixu-v2.14.2-win-x64-portable.zip) · [使用说明](docs/使用说明.md) · [版本记录](https://github.com/XiongWen04/shixu/releases)
 
