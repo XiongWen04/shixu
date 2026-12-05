@@ -489,8 +489,8 @@ namespace DeskTodo
                 app.SaveExpense(new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Amount = 35.80m, Category = "学习", Date = Dates.Key(DateTime.Today.AddDays(-1)), Note = "示例：资料打印" }, false);
                 app.SaveExpense(new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Amount = 9.99m, Category = "其他", Date = Dates.Key(new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1)), Note = "示例：上月支出" }, false);
                 app.Main.UpdateLayout();
-                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "¥26.25"), "today total excludes other days");
-                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == Dates.Key(DateTime.Today) + " · 净支出 ¥26.25"), "daily subtotal exact");
+                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "当日净支出  ¥26.25"), "today total excludes other days");
+                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "当日净支出  ¥26.25"), "daily subtotal exact");
                 Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "账单上个月").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); app.Main.UpdateLayout();
                 string priorDate = Dates.Key(new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1));
                 Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "支出日期 " + priorDate).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); app.Main.UpdateLayout();
@@ -517,7 +517,7 @@ namespace DeskTodo
                 var renderedBounds = largeValue.TransformToAncestor(largeCell).TransformBounds(new Rect(0, 0, largeValue.ActualWidth, largeValue.ActualHeight));
                 Check(renderedBounds.Left >= 0 && renderedBounds.Right <= largeCell.ActualWidth + .1, "maximum daily aggregate fits calendar cell");
                 app.Store.ChangeState(state => state.Expenses = normalExpenses); app.Refresh(); app.Main.UpdateLayout();
-                Check(Controls<ExpenseChart>(app.Main).Count() == 2, "trend and ring charts present");
+                Check(Controls<ExpenseChart>(app.Main).Count() == 1 && Controls<ProgressBar>(app.Main).Count(bar => String.IsNullOrEmpty(AutomationProperties.GetName(bar))) == ExpenseRecord.Categories.Length, "trend and category bars present");
                 Check(Controls<ExpenseChart>(app.Main).All(c => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(c).GetName().Contains("元")), "charts expose exact values to accessibility tools");
                 Controls<Button>(app.Main).First(b => (b.Content as string) == "整月").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); app.Main.UpdateLayout();
                 Check(Controls<ExpenseChart>(app.Main).Any(c => AutomationProperties.GetName(c).StartsWith("每日支出趋势图") && AutomationProperties.GetName(c).Contains(Dates.Key(new DateTime(DateTime.Today.Year, DateTime.Today.Month, DateTime.DaysInMonth(DateTime.Today.Year, DateTime.Today.Month))))), "whole month trend includes last day");
@@ -539,10 +539,10 @@ namespace DeskTodo
                     state.Expenses.Add(new ExpenseRecord { Id = Guid.NewGuid().ToString("N"), Date = Dates.Key(DateTime.Today.AddDays(-4)), Amount = 79, Category = "购物", Note = "示例：生活用品" });
                 }); app.Refresh();
                 int beforeDelete = app.Store.State.Expenses.Count;
-                foreach (var theme in new[] { "warm", "light", "dark" })
+                foreach (var theme in new[] { "light" })
                 {
                     app.ChangeTheme(theme); app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "expenses-" + theme + ".png"));
-                    Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "¥26.25"), "expenses render " + theme);
+                    Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "当日净支出  ¥26.25"), "expenses render " + theme);
                     var expensePanel = Controls<ExpensePanel>(app.Main).First(); expensePanel.ScrollToTop(); app.Main.UpdateLayout();
                     var selectedButton = Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "支出日期 " + Dates.Key(DateTime.Today));
                     Check(selectedButton.ActualWidth > 0 && selectedButton.ActualHeight > 0, "calendar usable " + theme); Capture(app.Main, Path.Combine(root, "expense-calendar-" + theme + ".png")); expensePanel.ScrollToTop();
@@ -576,9 +576,9 @@ namespace DeskTodo
                 app.Main.UpdateLayout();
                 Check(app.Store.State.ExpenseBalance == previousBalance + 10.25m, "income dialog credits balance");
                 Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "+¥10.25"), "income displayed in selected day");
-                var todayMetric = Controls<TextBlock>(app.Main).First(t => t.Text == "今日支出");
-                Check(Controls<TextBlock>(todayMetric.Parent).Any(t => t.Text == "¥10.00"), "today metric subtracts income from spending");
-                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == Dates.Key(DateTime.Today) + " · 净支出 ¥10.00"), "selected day shows net spending");
+                var todayCell = Controls<Button>(app.Main).First(button => AutomationProperties.GetName(button) == "支出日期 " + Dates.Key(DateTime.Today));
+                Check(Controls<TextBlock>(todayCell).Any(t => t.Text == "10.00"), "today calendar subtracts income from spending");
+                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "当日净支出  ¥10.00"), "selected day shows net spending");
                 var netDay = Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "支出日期 " + Dates.Key(DateTime.Today));
                 Check(Controls<TextBlock>(netDay).Any(t => t.Text == "10.00"), "calendar shows net spending");
                 Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "−¥20.25"), "expense row has debit sign");
@@ -637,6 +637,15 @@ namespace DeskTodo
                 Controls<Button>(app.Main).First(b => (b.Content as string) == "全部记录").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); app.Main.UpdateLayout();
                 Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "全部加分记录") && Controls<TextBlock>(app.Main).Any(t => t.Text == "还没有综测加分记录"), "all credit records has empty state");
                 Controls<Button>(app.Main).First(b => (b.Content as string) == "返回月历").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                // The fixture dates are fixed; navigate independently of the machine's current month.
+                var fixtureMonth = new DateTime(2026, 10, 1);
+                var displayedMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                while (displayedMonth != fixtureMonth)
+                {
+                    bool previous = displayedMonth > fixtureMonth;
+                    Controls<Button>(app.Main).First(button => AutomationProperties.GetName(button) == (previous ? "综测上个月" : "综测下个月")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    displayedMonth = displayedMonth.AddMonths(previous ? -1 : 1); app.Main.UpdateLayout();
+                }
                 Action<bool, bool> edit = (existing, save) =>
                 {
                     Exception failure = null;
@@ -675,10 +684,10 @@ namespace DeskTodo
                 edit(false, true); Check(app.Store.State.Credits.Single().Points == 0.5m && app.Store.State.Credits[0].Date == "2026-10-22", "dialog adds credit");
                 edit(true, true); Check(app.Store.State.Credits.Single().Points == 1.25m && app.Store.State.Credits[0].Title == "示例活动：学术讲座", "dialog edits without duplication");
                 app.SaveCredit(new CreditRecord { Id = Guid.NewGuid().ToString("N"), Title = "示例活动：志愿服务", Date = "2026-10-20", Points = 0.5m }, false);
-                foreach (string theme in new[] { "warm", "light", "dark" })
+                foreach (string theme in new[] { "light" })
                 {
                     app.ChangeTheme(theme); app.Main.UpdateLayout();
-                    Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "1.75 分") && Controls<TextBlock>(app.Main).Any(t => t.Text.StartsWith("2 项活动，")), "credits total " + theme);
+                    Check(Controls<Border>(app.Main).Any(card => (card.ToolTip as string) == "累计综测加分 1.75 分 · 2 项活动"), "credits total " + theme);
                     Capture(app.Main, Path.Combine(root, "credits-" + theme + ".png"));
                 }
                 app.Main.Width = 960; app.Main.Height = 650; app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "credits-small.png"));
@@ -722,8 +731,8 @@ namespace DeskTodo
                     for (int n = 0; n < 5; n++) state.Credits.Add(new CreditRecord { Id = Guid.NewGuid().ToString("N"), Title = "示例：校园活动 " + (n + 1), Date = "2026-10-" + (4 + n * 3).ToString("D2"), Points = n % 2 == 0 ? .5m : 1.25m, SourceTaskId = n == 1 ? Guid.NewGuid().ToString("N") : null });
                 }); app.Refresh(); app.Main.UpdateLayout();
                 Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "综测日期 2026-10-23").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); app.Main.UpdateLayout();
-                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "2 项活动 · 合计 2 分"), "selected credit date shows both records and exact subtotal");
-                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "任务完成自动加分") && Controls<TextBlock>(app.Main).Any(t => t.Text == "手动添加"), "manual and linked activity sources visible");
+                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "合计  +2"), "selected credit date shows both records and exact subtotal");
+                Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "任务关联 · 完成关联待办后计入") && Controls<TextBlock>(app.Main).Any(t => t.Text == "独立记录"), "manual and linked activity sources visible");
                 var calendarCell = Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "综测日期 2026-10-23");
                 Check(Controls<TextBlock>(calendarCell).Any(t => t.Text == "+2"), "credit calendar shows daily sum");
                 Exception chosenError = null;
@@ -748,13 +757,20 @@ namespace DeskTodo
                 Check(Controls<UniformGrid>(app.Main).Any(g => AutomationProperties.GetName(g) == "综测活动月历" && g.Rows == 6 && g.Children.Count == 42), "credit calendar supports six week month");
                 Check(Controls<TextBlock>(app.Main).Any(t => t.Text == "这一天还没有加分记录"), "empty credit day is explicit");
                 Controls<Button>(app.Main).First(b => (b.Content as string) == "本月").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                displayedMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                while (displayedMonth != fixtureMonth)
+                {
+                    bool previous = displayedMonth > fixtureMonth;
+                    Controls<Button>(app.Main).First(button => AutomationProperties.GetName(button) == (previous ? "综测上个月" : "综测下个月")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    displayedMonth = displayedMonth.AddMonths(previous ? -1 : 1); app.Main.UpdateLayout();
+                }
                 Controls<Button>(app.Main).First(b => AutomationProperties.GetName(b) == "综测日期 2026-10-23").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 string creditBackup = Path.Combine(root, "credit-dashboard-backup.json"); app.Store.Export(creditBackup); var summaryBeforeImport = CreditSummary.Create(app.Store.State.Credits, new DateTime(2026, 10, 1)); app.Store.ChangeState(state => state.Credits.Clear()); app.Import(creditBackup);
                 Check(CreditSummary.Create(app.Store.State.Credits, new DateTime(2026, 10, 1)).Total == summaryBeforeImport.Total && app.Store.State.Credits.Any(c => c.SourceTaskId == task.Id), "dashboard backup import preserves scores and links");
-                foreach (string theme in new[] { "warm", "light", "dark" })
+                foreach (string theme in new[] { "light" })
                 {
                     app.ChangeTheme(theme); app.Main.UpdateLayout(); var panel = Controls<CreditPanel>(app.Main).First(); panel.ScrollToTop(); app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "credits-" + theme + ".png"));
-                    Check(Controls<TextBlock>(app.Main).Any(t => t.Text == CreditPanel.Format(summaryBeforeImport.Total) + " 分"), "dashboard cumulative score " + theme);
+                    Check(Controls<Border>(app.Main).Any(card => (card.ToolTip as string) == "累计综测加分 " + CreditPanel.Format(summaryBeforeImport.Total) + " 分 · " + app.Store.State.Credits.Count + " 项活动"), "dashboard cumulative score " + theme);
                     panel.ScrollToVerticalOffset(180); app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "credit-calendar-" + theme + ".png"));
                     panel.ScrollToEnd(); app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "credit-monthly-" + theme + ".png"));
                     Check(Controls<Button>(app.Main).Count(b => AutomationProperties.GetName(b).StartsWith("综测月份 ")) == 6, "six accessible monthly chart bars " + theme);
@@ -768,7 +784,7 @@ namespace DeskTodo
                 var expectedCreditOrder = app.Store.State.Credits.AsEnumerable().Reverse().OrderByDescending(c => c.Date).Select(c => "综测记录 " + c.Id).ToArray();
                 Check(allCreditRows().Select(g => AutomationProperties.GetName(g)).SequenceEqual(expectedCreditOrder), "all records sorted by descending activity date");
                 Check(app.Main.CreditDate == DateTime.Today, "all records new credit defaults to today");
-                foreach (string theme in new[] { "warm", "light", "dark" })
+                foreach (string theme in new[] { "light" })
                 {
                     app.ChangeTheme(theme); app.Main.UpdateLayout(); var panel = Controls<CreditPanel>(app.Main).First(); panel.ScrollToVerticalOffset(160); app.Main.UpdateLayout(); Capture(app.Main, Path.Combine(root, "credit-all-" + theme + ".png"));
                     Check(allCreditRows().Count == expectedCreditOrder.Length, "all records remains complete " + theme);
@@ -928,7 +944,7 @@ namespace DeskTodo
                 {
                     Check(app.ChangeTheme(theme), "theme persisted " + theme);
                     app.Main.UpdateLayout(); app.Widget.UpdateLayout();
-                    Check(SettingsFile.Load(app.SettingsPath).Theme == theme, "theme survives reload " + theme);
+                    Check(app.Settings.Theme == "light", "single style remains active for legacy request " + theme);
                     Check(app.Main.Background == Application.Current.Resources["Surface"], "main theme " + theme);
                     Pump();
                     var titleBounds = NativeDesktop.Bounds(app.Main);
@@ -947,7 +963,7 @@ namespace DeskTodo
                 }
                 var editor = new EditWindow(app, null, DateTime.Today);
                 editor.Show(); editor.UpdateLayout(); Capture(editor, Path.Combine(root, "editor.png"));
-                Check(Controls<DatePickerTextBox>(editor).First().Background == Application.Current.Resources["Soft"], "date input follows dark theme");
+                Check(Controls<DatePickerTextBox>(editor).First().Background == Brushes.Transparent, "date input inherits its themed frame");
                 Check(Controls<ComboBox>(editor).Any(c => AutomationProperties.GetName(c) == "待办小时") && Controls<ComboBox>(editor).Any(c => AutomationProperties.GetName(c) == "待办分钟"), "editor offers hour and minute selection");
                 Controls<TextBox>(editor).First(t => AutomationProperties.GetName(t) == "待办标题").Text = "界面输入测试";
                 Controls<TextBox>(editor).First(t => AutomationProperties.GetName(t) == "待办地点").Text = "会议室 A";
@@ -989,8 +1005,8 @@ namespace DeskTodo
                 app.Mutate(items => items.RemoveAll(i => i.Id == editedItem.Id));
                 var settings = new SettingsWindow(app);
                 settings.Show(); settings.UpdateLayout(); Capture(settings, Path.Combine(root, "settings.png"));
-                Controls<Button>(settings).First(b => (b.Content as string) == "暖色").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(app.Settings.Theme == "warm", "real skin button switches theme"); settings.Close();
+                Check(!Controls<Button>(settings).Any(b => (b.Content as string) == "暖色"), "retired theme has no selector");
+                Check(app.Settings.Theme == "light", "settings keeps the single style"); settings.Close();
                 app.Main.SelectPage("今天"); Capture(app.Main, Path.Combine(root, "today.png"));
                 app.Main.SelectPage("全部"); Capture(app.Main, Path.Combine(root, "all.png"));
                 var repeatEditor = new EditWindow(app, null, DateTime.Today); repeatEditor.Show(); repeatEditor.UpdateLayout();

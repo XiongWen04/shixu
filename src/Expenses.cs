@@ -122,6 +122,11 @@ namespace DeskTodo
         static Brush Color(int index) { return index == 0 ? (Brush)Application.Current.Resources["Accent"] : new SolidColorBrush((Color)ColorConverter.ConvertFromString(categoryColors[index])); }
         static string Money(decimal amount) { return "¥" + amount.ToString("0.00"); }
         static Border Card(UIElement child) { var card = Ui.Card(child, new Thickness(20)); card.Margin = new Thickness(0, 0, 0, 16); return card; }
+        static StackPanel Heading(string text)
+        {
+            var panel = new StackPanel(); panel.Children.Add(Ui.Text(text, 22, "Text", true));
+            panel.Children.Add(new Border { Width = 34, Height = 2, Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(211, 156, 42)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6) }); return panel;
+        }
         static TextBlock Hint(string text) { return Ui.Text(text, 11, "Muted"); }
         static Border Metric(string title, decimal value, string hint)
         {
@@ -139,12 +144,19 @@ namespace DeskTodo
         public void Refresh()
         {
             root.Children.Clear(); var all = app.Store.State.Expenses; var summary = ExpenseSummary.Create(all, month, DateTime.Today);
-            var balanceStrip = new DockPanel { LastChildFill = true };
-            var balanceLabel = Ui.Text("现有余额", 13, "Muted"); balanceLabel.VerticalAlignment = VerticalAlignment.Center; balanceLabel.Margin = new Thickness(0, 0, 16, 0); DockPanel.SetDock(balanceLabel, Dock.Left); balanceStrip.Children.Add(balanceLabel);
-            var balanceValue = Ui.Text(app.Store.State.ExpenseBalance.HasValue ? Money(app.Store.State.ExpenseBalance.Value) : "尚未设置", 22, "Accent", true);
-            AutomationProperties.SetName(balanceValue, "现有余额"); balanceValue.ToolTip = balanceValue.Text;
-            balanceStrip.Children.Add(new Viewbox { Child = balanceValue, Height = 30, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left });
-            var balanceBar = Ui.Card(balanceStrip, new Thickness(16, 8, 16, 8)); balanceBar.Margin = new Thickness(0, 0, 0, 12); AutomationProperties.SetName(balanceBar, "余额信息栏"); root.Children.Add(balanceBar);
+            var overview = new UniformGrid { Columns = compact ? 2 : 4 };
+            var monthRecords = all.Where(r => r.Date.StartsWith(month.ToString("yyyy-MM", CultureInfo.InvariantCulture))).ToList();
+            string[] metricTitles = { "当前余额", "本月收入", "本月支出", "本月净支出" };
+            string[] metricValues = { app.Store.State.ExpenseBalance.HasValue ? Money(app.Store.State.ExpenseBalance.Value) : "尚未设置", Money(monthRecords.Where(r => r.IsIncome).Sum(r => r.Amount)), Money(summary.Total), Money(monthRecords.Sum(r => r.BalanceDebit)) };
+            for (int n = 0; n < metricTitles.Length; n++)
+            {
+                var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 12, 4) };
+                var label = Ui.Text(metricTitles[n], 13, "Text"); label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(0, 0, 12, 0); item.Children.Add(label);
+                var value = Ui.Text(metricValues[n], 22, n < 2 ? "Accent" : "Danger", true); value.ToolTip = metricValues[n];
+                if (n == 0) AutomationProperties.SetName(value, "现有余额");
+                item.Children.Add(new Viewbox { Child = value, Height = 30, MaxWidth = 160, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }); overview.Children.Add(item);
+            }
+            var balanceBar = Ui.Card(overview, new Thickness(14, 8, 14, 8)); balanceBar.Margin = new Thickness(0, 0, 0, 16); AutomationProperties.SetName(balanceBar, "余额信息栏"); root.Children.Add(balanceBar);
             var balance = new StackPanel(); balance.Children.Add(Ui.Text("余额设置", 15, "Text", true));
             balance.Children.Add(Hint("填写当前实际余额，已有账单不重复扣减；之后支出扣减、收入入账。"));
             var balanceForm = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
@@ -156,26 +168,24 @@ namespace DeskTodo
                 if (!System.Text.RegularExpressions.Regex.IsMatch(balanceInput.Text.Trim(), @"\A-?[0-9]{1,12}(\.[0-9]{1,2})?\z") || !Decimal.TryParse(balanceInput.Text.Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)) { balanceError.Text = "请输入有效余额，最多两位小数。"; return; }
                 app.SetExpenseBalance(value);
             }, "Quiet"); DockPanel.SetDock(balanceSave, Dock.Right); balanceForm.Children.Add(balanceSave); balanceForm.Children.Add(balanceInput); balance.Children.Add(balanceForm); balance.Children.Add(balanceError);
-            var overview = new UniformGrid { Columns = 3 };
-            var current = Metric("所选月份支出", summary.Total, month.ToString("yyyy 年 M 月")); current.Margin = new Thickness(0, 0, 14, 16); overview.Children.Add(current);
-            var today = Metric("今日支出", all.Where(r => r.Date == Dates.Key(DateTime.Today)).Sum(r => r.BalanceDebit), "今日支出减收入"); today.Margin = new Thickness(0, 0, 14, 16); overview.Children.Add(today);
-            overview.Children.Add(Metric("日均支出", summary.DailyAverage, "按 " + summary.AverageDays + " 天计算，含未记账日")); root.Children.Add(overview);
             var trend = new StackPanel(); var trendTop = new DockPanel(); var range = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(range, Dock.Right); trendTop.Children.Add(range);
             foreach (bool monthly in new[] { false, true }) { bool chosen = monthly; var button = Ui.Button(monthly ? "整月" : "近 7 天", () => { wholeMonth = chosen; Refresh(); }, "Quiet"); if (wholeMonth == chosen) button.SetResourceReference(Button.BackgroundProperty, "Soft"); range.Children.Add(button); }
-            trendTop.Children.Add(Ui.Text("支出趋势", 15, "Text", true)); trend.Children.Add(trendTop);
+            trendTop.Children.Add(Heading("每日支出趋势")); trend.Children.Add(trendTop);
             DateTime last = new DateTime(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
             DateTime through = month.Year == DateTime.Today.Year && month.Month == DateTime.Today.Month ? DateTime.Today : last;
             DateTime from = wholeMonth ? month : through.AddDays(-Math.Min(6, through.Day - 1)); if (wholeMonth) through = last;
             var values = Enumerable.Range(0, (through - from).Days + 1).Select(n => new KeyValuePair<string, decimal>(Dates.Key(from.AddDays(n)), summary.ByDay[Dates.Key(from.AddDays(n))])).ToList();
             trend.Children.Add(new ExpenseChart(values, false) { Height = 160, Margin = new Thickness(0, 14, 0, 0) });
-            var composition = new StackPanel(); composition.Children.Add(Ui.Text("支出构成", 15, "Text", true)); var distribution = new Grid { Margin = new Thickness(0, 15, 0, 0) }; distribution.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(142) }); distribution.ColumnDefinitions.Add(new ColumnDefinition());
-            distribution.Children.Add(new ExpenseChart(summary.ByCategory.ToList(), true) { Width = 132, Height = 150 }); var legend = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            for (int n = 0; n < ExpenseRecord.Categories.Length; n++)
+            var composition = new StackPanel(); composition.Children.Add(Heading("分类统计"));
+            foreach (string category in ExpenseRecord.Categories)
             {
-                string category = ExpenseRecord.Categories[n]; decimal value = summary.ByCategory[category]; var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), ToolTip = category + " " + Money(value) }; var percent = Hint((summary.Total == 0 ? 0 : value / summary.Total * 100).ToString("0.#") + "%"); DockPanel.SetDock(percent, Dock.Right); row.Children.Add(percent);
-                var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Color(n), Margin = new Thickness(0, 0, 7, 0) }; DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot); row.Children.Add(Hint(category)); legend.Children.Add(row);
+                decimal value = summary.ByCategory[category]; var row = new Grid { Margin = new Thickness(0, 8, 0, 8) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(85) });
+                row.Children.Add(Ui.Text(category, 13, "Text"));
+                var progress = new ProgressBar { Minimum = 0, Maximum = 100, Value = summary.Total == 0 ? 0 : (double)(value / summary.Total * 100), Height = 8, BorderThickness = new Thickness(0), Margin = new Thickness(8, 0, 12, 0) }; progress.SetResourceReference(ProgressBar.ForegroundProperty, "Accent"); progress.SetResourceReference(ProgressBar.BackgroundProperty, "Soft"); Grid.SetColumn(progress, 1); row.Children.Add(progress);
+                var amount = Ui.Text(Money(value), 12, "Text"); amount.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(amount, 2); row.Children.Add(amount); composition.Children.Add(row);
             }
-            Grid.SetColumn(legend, 1); distribution.Children.Add(legend); composition.Children.Add(distribution); root.Children.Add(Columns(Card(trend), Card(composition), 1.15));
+            root.Children.Add(Columns(Card(trend), Card(composition), 1.5));
             var meals = new StackPanel(); var mealHeading = new DockPanel(); var mealTotal = Hint("所选月份 " + Money(summary.ByCategory["餐饮"])); DockPanel.SetDock(mealTotal, Dock.Right); mealHeading.Children.Add(mealTotal); mealHeading.Children.Add(Ui.Text("餐饮细分", 15, "Text", true)); meals.Children.Add(mealHeading);
             var mealGrid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 16, 0, 0) };
             foreach (string meal in ExpenseRecord.Meals)
@@ -190,7 +200,7 @@ namespace DeskTodo
             var calendar = new StackPanel(); var bar = new DockPanel(); var monthButtons = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(monthButtons, Dock.Right); bar.Children.Add(monthButtons);
             var previous = Ui.Button("‹", () => ChangeMonth(month.AddMonths(-1)), "Quiet"); previous.IsEnabled = month.Year > 1 || month.Month > 1; AutomationProperties.SetName(previous, "账单上个月"); previous.ToolTip = "上个月"; monthButtons.Children.Add(previous);
             monthButtons.Children.Add(Ui.Button("本月", () => ChangeMonth(DateTime.Today), "Quiet")); var next = Ui.Button("›", () => ChangeMonth(month.AddMonths(1)), "Quiet"); next.IsEnabled = month.Year < 9999 || month.Month < 12; next.ToolTip = "下个月"; AutomationProperties.SetName(next, "账单下个月"); monthButtons.Children.Add(next);
-            bar.Children.Add(Ui.Text(month.ToString("yyyy年M月"), 18, "Text", true)); calendar.Children.Add(bar);
+            bar.Children.Add(Heading(month.ToString("yyyy年M月"))); calendar.Children.Add(bar);
             if (summary.Records.Count == 0 && incomeByDay.Count == 0) { var empty = Hint("这个月还没有支出记录"); empty.Margin = new Thickness(0, 10, 0, 0); calendar.Children.Add(empty); }
             var weekdays = new UniformGrid { Columns = 7, Margin = new Thickness(0, 16, 0, 6) }; foreach (string name in new[] { "一", "二", "三", "四", "五", "六", "日" }) { var text = Hint(name); text.TextAlignment = TextAlignment.Center; weekdays.Children.Add(text); } calendar.Children.Add(weekdays);
             int offset = ((int)month.DayOfWeek + 6) % 7, count = DateTime.DaysInMonth(month.Year, month.Month), cells = ((offset + count + 6) / 7) * 7;
@@ -199,24 +209,24 @@ namespace DeskTodo
             {
                 int day = n - offset + 1; if (day < 1 || day > count) { days.Children.Add(new Border()); continue; }
                 DateTime date = month.AddDays(day - 1); string key = Dates.Key(date); decimal value = summary.ByDay[key]; bool active = date == SelectedDate;
-                var content = new StackPanel(); var number = Ui.Text(day.ToString(), 13, active ? "Accent" : "Text", active || date == DateTime.Today); number.TextAlignment = TextAlignment.Center; content.Children.Add(number);
+                var content = new StackPanel(); var number = Ui.Text(day.ToString(), 16, active ? "SelectedDayText" : "Text", active || date == DateTime.Today); number.TextAlignment = TextAlignment.Center; content.Children.Add(number);
                 decimal dailyIncome; incomeByDay.TryGetValue(key, out dailyIncome);
                 string dayAmount = value == 0 && dailyIncome == 0 ? "—" : (value - dailyIncome).ToString("0.00");
-                var amount = Ui.Text(dayAmount, 11, active ? "Accent" : "Muted"); amount.TextAlignment = TextAlignment.Center; amount.TextWrapping = TextWrapping.NoWrap; content.Children.Add(new Viewbox { Child = amount, Height = 17, Margin = new Thickness(0, 5, 0, 0), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly });
-                var button = Ui.Button("", () => { SelectedDate = date; Refresh(); }, "Quiet"); button.Content = content; button.Height = 62; button.MinWidth = 0; button.Margin = new Thickness(2); button.Padding = new Thickness(2, 6, 2, 6); button.BorderThickness = new Thickness(active ? 1 : 0); button.SetResourceReference(Button.BackgroundProperty, active ? "Soft" : "MainCanvas"); button.SetResourceReference(Button.BorderBrushProperty, active ? "Accent" : "Line"); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.ToolTip = key + " · 支出 " + Money(value) + (dailyIncome > 0 ? " · 收入 " + Money(dailyIncome) : ""); AutomationProperties.SetName(button, "支出日期 " + key); days.Children.Add(button);
+                var amount = Ui.Text(dayAmount, 11, active ? "SelectedDayText" : "Muted"); amount.TextAlignment = TextAlignment.Center; amount.TextWrapping = TextWrapping.NoWrap; content.Children.Add(new Viewbox { Child = amount, Height = 17, Margin = new Thickness(0, 5, 0, 0), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly });
+                var button = Ui.Button("", () => { SelectedDate = date; Refresh(); }, "Quiet"); button.Content = content; button.Height = 57; button.MinWidth = 0; button.Margin = new Thickness(2); button.Padding = new Thickness(2, 6, 2, 6); button.BorderThickness = new Thickness(active ? 1 : 0); button.SetResourceReference(Button.BackgroundProperty, active ? "Accent" : "MainCanvas"); button.SetResourceReference(Button.BorderBrushProperty, active ? "Accent" : "Line"); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.ToolTip = key + " · 支出 " + Money(value) + (dailyIncome > 0 ? " · 收入 " + Money(dailyIncome) : ""); AutomationProperties.SetName(button, "支出日期 " + key); days.Children.Add(button);
             }
             calendar.Children.Add(days); var calendarHint = Hint("每日净支出（元） · 支出减收入"); calendarHint.Margin = new Thickness(0, 12, 0, 0); calendar.Children.Add(calendarHint);
-            var details = new StackPanel(); details.Children.Add(Ui.Text(SelectedDate.ToString("M月d日 dddd"), 18, "Text", true)); string selectedKey = Dates.Key(SelectedDate); var records = all.Where(e => e.Date == selectedKey).Reverse().ToList();
-            var subtotal = Hint(selectedKey + " · 净支出 " + Money(records.Sum(e => e.BalanceDebit)));
+            var details = new StackPanel(); details.Children.Add(Heading(SelectedDate.ToString("M月d日 dddd"))); string selectedKey = Dates.Key(SelectedDate); var records = all.Where(e => e.Date == selectedKey).Reverse().ToList();
+            var subtotal = Ui.Text("当日净支出  " + Money(records.Sum(e => e.BalanceDebit)), 19, "Danger", true);
             subtotal.Margin = new Thickness(0, 7, 0, 15); details.Children.Add(subtotal);
             if (records.Count == 0) Ui.Empty(details, "这一天还没有收支记录", "点击“记一笔”，记录这一天的收支");
             foreach (var record in records)
             {
                 var row = new DockPanel { Margin = new Thickness(0, 12, 0, 12) }; var right = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right }; DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
-                var amount = Ui.Text((record.IsIncome ? "+" : "−") + Money(record.Amount), 18, "Accent", true); amount.HorizontalAlignment = HorizontalAlignment.Right; right.Children.Add(amount); var actions = new StackPanel { Orientation = Orientation.Horizontal }; actions.Children.Add(Ui.Button("修改", () => app.EditExpense(record), "Quiet")); actions.Children.Add(Ui.Button("删除", () => app.DeleteExpense(record), "Quiet")); right.Children.Add(actions);
+                var amount = Ui.Text((record.IsIncome ? "+" : "−") + Money(record.Amount), 18, record.IsIncome ? "Accent" : "Danger", true); amount.HorizontalAlignment = HorizontalAlignment.Right; right.Children.Add(amount); var actions = new StackPanel { Orientation = Orientation.Horizontal }; actions.Children.Add(Ui.Button("修改", () => app.EditExpense(record), "Quiet")); actions.Children.Add(Ui.Button("删除", () => app.DeleteExpense(record), "Quiet")); right.Children.Add(actions);
                 var name = new StackPanel { Margin = new Thickness(0, 0, 10, 0) }; name.Children.Add(Ui.Text(record.Category + (record.Category == "餐饮" ? " · " + (record.Meal ?? "其他") : ""), 14, "Text", true)); var note = Hint(String.IsNullOrEmpty(record.Note) ? (record.IsIncome ? "入账" : "日常支出") : record.Note); note.TextWrapping = TextWrapping.Wrap; name.Children.Add(note); row.Children.Add(name); var line = new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) }; line.SetResourceReference(Border.BorderBrushProperty, "Line"); details.Children.Add(line);
             }
-            root.Children.Insert(2, compact ? Columns(Card(details), Card(calendar)) : Columns(Card(calendar), Card(details), 1.35, summary.ByDay.Values.Any(value => value >= 1000000m)));
+            root.Children.Insert(1, compact ? Columns(Card(details), Card(calendar)) : Columns(Card(calendar), Card(details), 1.35, summary.ByDay.Values.Any(value => value >= 1000000m)));
             root.Children.Add(Card(balance));
         }
         internal static Brush CategoryBrush(int index) { return Color(index); }

@@ -19,6 +19,7 @@ namespace DeskTodo
         public static TextBlock Text(string text, double size = 13, string color = "Text", bool bold = false)
         {
             var t = new TextBlock { Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
+            if (bold && size >= 18) t.FontFamily = new FontFamily("SimSun");
             t.SetResourceReference(TextBlock.ForegroundProperty, color); return t;
         }
         public static Button Button(string text, Action action, string style = null)
@@ -29,7 +30,7 @@ namespace DeskTodo
         }
         public static Border Card(UIElement content, Thickness padding)
         {
-            var border = new Border { Child = content, Padding = padding, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
+            var border = new Border { Child = content, Padding = padding, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
             border.SetResourceReference(Border.BackgroundProperty, "Panel"); border.SetResourceReference(Border.BorderBrushProperty, "Line"); return border;
         }
         public static ScrollViewer Scroll(UIElement content) { var scroll = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }; scroll.SetResourceReference(FrameworkElement.StyleProperty, "FormScroll"); return scroll; }
@@ -48,20 +49,21 @@ namespace DeskTodo
             AutomationProperties.SetName(check, "完成 " + item.Title);
             check.Click += (s, e) => app.Toggle(item.Id, check.IsChecked == true); row.Children.Add(check);
             var content = new StackPanel { Margin = new Thickness(2, 0, 6, 0) };
-            var title = Text(item.Title, compact ? 14 : 15, item.Done ? "Muted" : "Text", true);
+            var title = Text(item.Title, compact ? 14 : 16, item.Done ? "Muted" : "Text", true);
+            if (!compact) title.FontFamily = new FontFamily("SimSun");
             title.MaxHeight = compact ? 44 : 62;
             if (item.Done) title.TextDecorations = TextDecorations.Strikethrough;
             content.Children.Add(title);
             if (flat) { title.TextWrapping = TextWrapping.NoWrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.ToolTip = item.Title; }
             string note = item.Note ?? "";
-            if (!flat && !String.IsNullOrWhiteSpace(note)) { var n = Text(note, 11, "Muted"); n.MaxHeight = 34; n.Margin = new Thickness(0, 5, 0, 0); content.Children.Add(n); }
+            if (!flat && !String.IsNullOrWhiteSpace(note)) { var n = Text(note, compact ? 11 : 12, "Muted"); n.MaxHeight = 34; n.Margin = new Thickness(0, 5, 0, 0); content.Children.Add(n); }
             string date = item.Date == null ? "未设日期" : DateTime.ParseExact(item.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("M月d日");
             if (item.Time != null) date += "  " + item.Time;
             if (item.Reminder) date += " · 提醒";
             if (item.SeriesId != null) date += " · 重复";
             if (Dates.Overdue(item, DateTime.Today)) date += " · 逾期";
             if (flat) date = (Dates.Overdue(item, DateTime.Today) ? DateTime.ParseExact(item.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("M/d") + " · 逾期 · " : "") + (item.Time ?? "未指定时间") + (String.IsNullOrWhiteSpace(item.Location) ? "" : "  ·  " + item.Location);
-            var label = Text(date, compact ? 10 : 11, Dates.Overdue(item, DateTime.Today) ? "Danger" : "Muted"); label.Margin = new Thickness(0, 6, 0, 0); content.Children.Add(label);
+            var label = Text(date, compact ? 10 : 12, Dates.Overdue(item, DateTime.Today) ? "Danger" : "Muted"); label.Margin = new Thickness(0, 6, 0, 0); content.Children.Add(label);
             if (flat)
             {
                 content.Children.Remove(label); label.Text = (Dates.Overdue(item, DateTime.Today) ? DateTime.ParseExact(item.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("M/d") + " · 逾期  " : "") + (item.Time ?? "未指定时间"); label.FontSize = 11; label.FontWeight = FontWeights.SemiBold; label.Margin = new Thickness(0, 0, 0, 6); label.SetResourceReference(TextBlock.ForegroundProperty, Dates.Overdue(item, DateTime.Today) ? "Danger" : "Accent"); content.Children.Insert(0, label);
@@ -82,6 +84,12 @@ namespace DeskTodo
             }
             var card = Card(row, new Thickness(compact ? 12 : 14)); card.Margin = new Thickness(0, 0, 0, 9);
             if (flat) { card.Padding = new Thickness(12, 16, 10, 16); card.Margin = new Thickness(0, 0, 0, 12); card.CornerRadius = new CornerRadius(12); card.ToolTip = item.Title + "\n" + (item.Note ?? ""); card.SetResourceReference(Border.BackgroundProperty, "SelectedDay"); if (item.Important) { card.BorderThickness = new Thickness(3, 0, 0, 0); card.SetResourceReference(Border.BorderBrushProperty, "Accent"); } }
+            if (!compact)
+            {
+                card.Background = Brushes.Transparent; card.CornerRadius = new CornerRadius(0);
+                card.BorderThickness = new Thickness(0, 0, 0, 1); card.SetResourceReference(Border.BorderBrushProperty, "Line");
+                card.Padding = new Thickness(4, 15, 4, 15); card.Margin = new Thickness(0);
+            }
             if (compact) { card.SetResourceReference(Border.BackgroundProperty, "GlassCard"); card.SetResourceReference(Border.BorderBrushProperty, "GlassBorder"); }
             var menu = new ContextMenu();
             var editMenu = new MenuItem { Header = "编辑", Icon = MenuIcon("\uE70F") }; editMenu.Click += (s, e) => app.Edit(item, null); menu.Items.Add(editMenu);
@@ -272,14 +280,54 @@ namespace DeskTodo
     {
         public SettingsWindow(AppController app)
         {
-            Title = "拾序设置"; Width = 580; Height = 680; MinWidth = 500; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = false; Ui.Icon(this);
+            Title = "拾序设置"; Width = 1060; Height = 800; MinWidth = 520; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = false; Ui.Icon(this);
             SourceInitialized += (s, e) => NativeDesktop.DarkTitle(this, app.Settings.Theme == "dark");
-            var root = new DockPanel { Margin = new Thickness(26) }; Content = root;
-            var close = Ui.Button("完成", () => Close(), "Primary"); close.IsCancel = true; close.HorizontalAlignment = HorizontalAlignment.Right; close.Margin = new Thickness(0, 18, 0, 0); DockPanel.SetDock(close, Dock.Bottom); root.Children.Add(close);
+            var root = new DockPanel { Margin = new Thickness(28) }; Content = root;
+            var close = Ui.Button("完成", () => Close(), "Primary"); close.IsCancel = true; close.HorizontalAlignment = HorizontalAlignment.Right; close.Margin = new Thickness(0, 16, 0, 0); DockPanel.SetDock(close, Dock.Bottom); root.Children.Add(close);
             var fields = new StackPanel(); root.Children.Add(Ui.Scroll(fields));
-            fields.Children.Add(Ui.Text("设置", 26, "Text", true));
-            var label = Ui.Text("待办数据位置", 15, "Text", true); label.Margin = new Thickness(0, 24, 0, 8); fields.Children.Add(label);
-            var path = new TextBox { Text = app.Store.DirectoryPath, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; fields.Children.Add(path);
+            fields.Children.Add(Ui.Text("设置", 32, "Text", true));
+            var subtitle = Ui.Text("按自己的习惯，整理拾序。", 14, "Muted"); subtitle.Margin = new Thickness(0, 5, 0, 24); fields.Children.Add(subtitle);
+            var columns = new Grid(); columns.ColumnDefinitions.Add(new ColumnDefinition()); columns.ColumnDefinitions.Add(new ColumnDefinition());
+            fields.Children.Add(columns);
+            var left = new StackPanel { Margin = new Thickness(0, 0, 8, 0) }; columns.Children.Add(left);
+            var right = new StackPanel { Margin = new Thickness(8, 0, 0, 0) }; Grid.SetColumn(right, 1); columns.Children.Add(right);
+            SizeChanged += (s, e) =>
+            {
+                bool narrow = ActualWidth < 820;
+                if (narrow && columns.RowDefinitions.Count == 0) { columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); }
+                Grid.SetColumn(right, narrow ? 0 : 1); Grid.SetRow(right, narrow ? 1 : 0);
+                columns.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+                left.Margin = new Thickness(0, 0, narrow ? 0 : 8, 0); right.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
+            };
+            var appearance = AddSection(left, "外观");
+            appearance.Children.Add(Ui.Text("深蓝侧栏 · 清浅内容", 15, "Text", true));
+            appearance.Children.Add(Ui.Text("使用当前拾序外观，可继续设置个人背景。", 12, "Muted"));
+            var backgroundLabel = Ui.Text("自定义背景", 14, "Text", true); backgroundLabel.Margin = new Thickness(0, 18, 0, 8); appearance.Children.Add(backgroundLabel);
+            var backgrounds = new WrapPanel(); appearance.Children.Add(backgrounds);
+            var choose = Ui.Button("选择图片…", () =>
+            {
+                var picker = new OpenFileDialog { Title = "选择拾序背景", Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp|所有文件|*.*" };
+                if (picker.ShowDialog(this) == true) app.ImportBackground(picker.FileName);
+            }, "Primary"); choose.Margin = new Thickness(0, 0, 8, 8); backgrounds.Children.Add(choose);
+            var reset = Ui.Button("恢复默认", () => app.ResetBackground()); reset.Margin = new Thickness(0, 0, 0, 8); backgrounds.Children.Add(reset);
+            var shadeLabel = Ui.Text("背景遮罩", 13); shadeLabel.Margin = new Thickness(0, 10, 0, 8); appearance.Children.Add(shadeLabel);
+            var shades = new WrapPanel(); appearance.Children.Add(shades);
+            foreach (double value in new[] { 0.2, 0.4, 0.65, 0.8, 0.9 })
+            {
+                double opacity = value; var choice = Ui.Button((value * 100).ToString("0") + "%", () => app.SetBackgroundShade(opacity));
+                choice.Margin = new Thickness(0, 0, 6, 6); shades.Children.Add(choice);
+            }
+            var desktop = AddSection(left, "桌面组件");
+            var widget = new StackPanel { Orientation = Orientation.Horizontal };
+            var toggle = Ui.Button(app.Settings.WidgetVisible ? "隐藏小组件" : "显示小组件", () => app.ToggleWidget());
+            toggle.Click += (s, e) => toggle.Content = app.Settings.WidgetVisible ? "隐藏小组件" : "显示小组件"; toggle.Margin = new Thickness(0, 0, 10, 0); widget.Children.Add(toggle);
+            widget.Children.Add(Ui.Button("找回小组件", () => app.ResetWidget())); desktop.Children.Add(widget);
+            var info = Ui.Text("拖动小组件顶部可移动，拖动右下角可调整大小。普通软件窗口会盖住它。", 12, "Muted"); info.Margin = new Thickness(0, 10, 0, 0); desktop.Children.Add(info);
+
+            var sync = AddSection(right, "账号与同步"); AddSyncLogin(sync, app);
+            var data = AddSection(right, "数据与备份");
+            var label = Ui.Text("待办数据位置", 15, "Text", true); label.Margin = new Thickness(0, 24, 0, 8); data.Children.Add(label);
+            var path = new TextBox { Text = app.Store.DirectoryPath, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; data.Children.Add(path);
             var location = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
             var change = Ui.Button("更换位置…", () =>
             {
@@ -288,10 +336,9 @@ namespace DeskTodo
                     if (folder.ShowDialog() == Forms.DialogResult.OK && app.MoveData(folder.SelectedPath)) path.Text = app.Store.DirectoryPath;
                 }
             }); change.Margin = new Thickness(0, 0, 10, 0); location.Children.Add(change);
-            location.Children.Add(Ui.Button("打开文件夹", () => { try { Process.Start("explorer.exe", "\"" + app.Store.DirectoryPath + "\""); } catch (Exception ex) { app.Error("打开文件夹失败", ex); } })); fields.Children.Add(location);
-            var hint = Ui.Text("每次修改自动保存，并保留上一份备份。更换位置不会删除原目录的数据。", 12, "Muted"); hint.Margin = new Thickness(0, 10, 0, 0); fields.Children.Add(hint);
-            AddSyncLogin(fields, app);
-            var backup = Ui.Text("备份与恢复", 15, "Text", true); backup.Margin = new Thickness(0, 24, 0, 10); fields.Children.Add(backup);
+            location.Children.Add(Ui.Button("打开文件夹", () => { try { Process.Start("explorer.exe", "\"" + app.Store.DirectoryPath + "\""); } catch (Exception ex) { app.Error("打开文件夹失败", ex); } })); data.Children.Add(location);
+            var hint = Ui.Text("每次修改自动保存，并保留上一份备份。更换位置不会删除原目录的数据。", 12, "Muted"); hint.Margin = new Thickness(0, 10, 0, 0); data.Children.Add(hint);
+            var backup = Ui.Text("备份与恢复", 15, "Text", true); backup.Margin = new Thickness(0, 24, 0, 10); data.Children.Add(backup);
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
             var export = Ui.Button("导出备份…", () =>
             {
@@ -306,27 +353,22 @@ namespace DeskTodo
                     try { DataStore.ReadState(picker.FileName); } catch (Exception ex) { app.Error("备份文件无效", ex); return; }
                     if (MessageBox.Show(this, "导入会替换当前待办，当前数据会保留为自动备份。\n\n确认导入？", "导入备份", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) app.Import(picker.FileName);
                 }
-            })); fields.Children.Add(actions);
-            var desktopLabel = Ui.Text("桌面小组件", 15, "Text", true); desktopLabel.Margin = new Thickness(0, 24, 0, 10); fields.Children.Add(desktopLabel);
-            var widget = new StackPanel { Orientation = Orientation.Horizontal };
-            var toggle = Ui.Button(app.Settings.WidgetVisible ? "隐藏小组件" : "显示小组件", () => app.ToggleWidget());
-            toggle.Click += (s, e) => toggle.Content = app.Settings.WidgetVisible ? "隐藏小组件" : "显示小组件"; toggle.Margin = new Thickness(0, 0, 10, 0); widget.Children.Add(toggle);
-            widget.Children.Add(Ui.Button("找回小组件", () => app.ResetWidget())); fields.Children.Add(widget);
-            var info = Ui.Text("拖动小组件顶部可移动，拖动右下角可调整大小。普通软件窗口会盖住它。", 12, "Muted"); info.Margin = new Thickness(0, 10, 0, 0); fields.Children.Add(info);
-            var themeLabel = Ui.Text("外观", 15, "Text", true); themeLabel.Margin = new Thickness(0, 24, 0, 10); fields.Children.Add(themeLabel);
-            var themeButtons = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var pair in new[] { new[] { "light", "蓝白" }, new[] { "warm", "暖色" }, new[] { "dark", "深色" } })
-            {
-                string key = pair[0]; var button = Ui.Button(pair[1], () => app.ChangeTheme(key)); button.Margin = new Thickness(0, 0, 10, 0); themeButtons.Children.Add(button);
-            }
-            fields.Children.Add(themeButtons);
+            })); data.Children.Add(actions);
+
+            var warning = Ui.Text("导入将替换当前数据，请先备份。", 12, "Muted"); warning.Margin = new Thickness(0, 12, 0, 0); data.Children.Add(warning);
+
+        }
+
+        static StackPanel AddSection(StackPanel parent, string title)
+        {
+            var content = new StackPanel();
+            var heading = Ui.Text(title, 23, "Text", true); content.Children.Add(heading);
+            var marker = new Border { Width = 32, Height = 2, Background = new SolidColorBrush(Color.FromRgb(224, 163, 28)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 18) }; content.Children.Add(marker);
+            var card = Ui.Card(content, new Thickness(20)); card.Margin = new Thickness(0, 0, 0, 16); parent.Children.Add(card); return content;
         }
 
         void AddSyncLogin(StackPanel fields, AppController app)
         {
-            var heading = Ui.Text("数据同步", 15, "Text", true);
-            heading.Margin = new Thickness(0, 24, 0, 8);
-            fields.Children.Add(heading);
             fields.Children.Add(Ui.Text("修改先保存在本机。点击同步待办，上传并拉取当前账号的待办。", 12, "Muted"));
             var syncButton = SyncPanel.Button(app, this); syncButton.HorizontalAlignment = HorizontalAlignment.Left;
             syncButton.Margin = new Thickness(0, 8, 0, 0); fields.Children.Add(syncButton);

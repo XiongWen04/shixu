@@ -10,6 +10,14 @@ using System.Windows.Media;
 
 namespace DeskTodo
 {
+    static class StudyVisual
+    {
+        public static FrameworkElement Heading(string title)
+        {
+            var panel = new StackPanel(); var text = Ui.Text(title, 20, "Text", true); text.FontFamily = new FontFamily("SimSun"); panel.Children.Add(text);
+            panel.Children.Add(new Border { Width = 30, Height = 2, Background = new SolidColorBrush(Color.FromRgb(228, 164, 0)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 4) }); return panel;
+        }
+    }
     public class StudyPeriodPanel : ScrollViewer
     {
         readonly AppController app;
@@ -21,11 +29,11 @@ namespace DeskTodo
         {
             app = controller; Content = root; VerticalScrollBarVisibility = ScrollBarVisibility.Auto; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 18) }; AutomationProperties.SetName(mode, "学习报告周期"); AutomationProperties.SetName(date, "学习报告日期"); date.DisplayDateStart = new DateTime(2, 1, 1); date.DisplayDateEnd = DateTime.Today;
-            bar.Children.Add(mode); date.Margin = new Thickness(12, 0, 12, 0); bar.Children.Add(date); bar.Children.Add(Ui.Button("本期", () => date.SelectedDate = DateTime.Today)); root.Children.Add(bar); root.Children.Add(reportContent);
+            bar.Children.Add(mode); date.Margin = new Thickness(12, 0, 12, 0); bar.Children.Add(date); bar.Children.Add(Ui.Button("本期", () => date.SelectedDate = DateTime.Today)); var barCard = Ui.Card(bar, new Thickness(16, 12, 16, 0)); barCard.Margin = new Thickness(0, 0, 0, 18); root.Children.Add(barCard); root.Children.Add(reportContent);
             mode.SelectionChanged += (s, e) => Refresh(true); date.SelectedDateChanged += (s, e) => Refresh(true); Refresh(true);
         }
         static string Duration(double seconds) { return ((int)(seconds / 3600)) + " 小时 " + ((int)(seconds % 3600 / 60)) + " 分"; }
-        static Border Metric(string title, string value) { var panel = new StackPanel(); panel.Children.Add(Ui.Text(title, 12, "Muted")); var number = Ui.Text(value, 24, "Accent", true); number.Margin = new Thickness(0, 8, 0, 0); panel.Children.Add(number); var card = Ui.Card(panel, new Thickness(16)); card.Margin = new Thickness(0, 0, 12, 0); return card; }
+        static Border Metric(string title, string value) { var panel = new StackPanel(); panel.Children.Add(Ui.Text(title, 13, "Text")); panel.Children.Add(new Border { Width = 25, Height = 2, Background = new SolidColorBrush(Color.FromRgb(228, 164, 0)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 0) }); var number = Ui.Text(value, 28, "Accent", true); number.FontFamily = new FontFamily("SimSun"); number.Margin = new Thickness(0, 8, 0, 0); panel.Children.Add(number); var card = Ui.Card(panel, new Thickness(16)); card.Margin = new Thickness(0, 0, 12, 0); return card; }
         public void Refresh(bool force = false)
         {
             date.DisplayDateEnd = DateTime.Today; var chosen = (date.SelectedDate ?? DateTime.Today).Date; if (chosen > DateTime.Today) chosen = DateTime.Today;
@@ -34,12 +42,12 @@ namespace DeskTodo
             bool monthly = mode.SelectedIndex == 1; var range = Study.PeriodRange(chosen, monthly); var end = range[1] < DateTime.Today ? range[1] : DateTime.Today;
             var sessions = app.Store.State.FocusHistory.ToList(); var active = app.FocusSnapshot(); if (active != null) sessions.Add(active); var report = Study.Summarize(sessions, range[0], end);
             var prior = Study.PeriodRange(monthly ? range[0].AddMonths(-1) : range[0].AddDays(-7), monthly); var previousEnd = prior[0].AddDays((end - range[0]).Days); if (previousEnd > prior[1]) previousEnd = prior[1]; var previous = Study.Summarize(sessions, prior[0], previousEnd);
-            reportContent.Children.Clear(); var heading = Ui.Text(range[0].ToString("yyyy年M月d日") + " – " + range[1].ToString("M月d日"), 23, "Text", true); reportContent.Children.Add(heading);
+            reportContent.Children.Clear(); var heading = Ui.Text(range[0].ToString("yyyy年M月d日") + " – " + range[1].ToString("M月d日"), 23, "Text", true); heading.FontFamily = new FontFamily("SimSun"); reportContent.Children.Add(heading);
             var hint = Ui.Text("统计至 " + end.ToString("M月d日") + " · 实际计时，含提前结束与进行中的学习 · 不包含待办", 12, "Muted"); hint.Margin = new Thickness(0, 6, 0, 18); reportContent.Children.Add(hint);
             var summary = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 18) }; summary.Children.Add(Metric("学习总时长", Duration(report.TotalSeconds))); summary.Children.Add(Metric("学习天数", report.SecondsByDay.Count(p => p.Value > 0) + " 天")); summary.Children.Add(Metric("完成次数", report.Completed + " 次")); summary.Children.Add(Metric("日均时长（含未学习日）", Duration(report.TotalSeconds / report.SecondsByDay.Count))); reportContent.Children.Add(summary);
             double difference = report.TotalSeconds - previous.TotalSeconds;
             var compare = Ui.Text("比上" + (monthly ? "月" : "周") + "同期" + (difference >= 0 ? "增加 " : "减少 ") + Duration(Math.Abs(difference)) + " · 对比 " + prior[0].ToString("M/d") + " – " + previousEnd.ToString("M/d"), 13, "Muted"); compare.Margin = new Thickness(0, 0, 0, 18); reportContent.Children.Add(compare);
-            var chartPanel = new StackPanel(); chartPanel.Children.Add(Ui.Text("每日学习时长 · 分钟", 16, "Text", true)); var chart = new UniformGrid { Columns = report.SecondsByDay.Count, Margin = new Thickness(0, 16, 0, 0) }; double max = Math.Max(60, report.SecondsByDay.Values.Max());
+            var chartPanel = new StackPanel(); chartPanel.Children.Add(StudyVisual.Heading("每日学习 · 分钟")); var chart = new UniformGrid { Columns = report.SecondsByDay.Count, Margin = new Thickness(0, 16, 0, 0) }; double max = Math.Max(60, report.SecondsByDay.Values.Max());
             foreach (var pair in report.SecondsByDay.OrderBy(p => p.Key))
             {
                 var column = new StackPanel { Margin = new Thickness(monthly ? 2 : 8, 0, monthly ? 2 : 8, 0), ToolTip = pair.Key + " · " + Duration(pair.Value) }; var value = Ui.Text((pair.Value / 60).ToString("0.#"), monthly ? 9 : 11, "Muted"); value.TextAlignment = TextAlignment.Center; column.Children.Add(value);
@@ -47,7 +55,7 @@ namespace DeskTodo
                 var label = Ui.Text(DateTime.ParseExact(pair.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString(monthly ? "%d" : "M/d"), 10, "Muted"); label.TextAlignment = TextAlignment.Center; label.Margin = new Thickness(0, 6, 0, 0); column.Children.Add(label); chart.Children.Add(column);
             }
             chartPanel.Children.Add(chart); var chartCard = Ui.Card(chartPanel, new Thickness(18)); chartCard.Margin = new Thickness(0, 0, 0, 18); reportContent.Children.Add(chartCard);
-            var ranking = new StackPanel(); ranking.Children.Add(Ui.Text("主要学习内容", 16, "Text", true));
+            var ranking = new StackPanel(); ranking.Children.Add(StudyVisual.Heading("主要学习内容"));
             if (report.TotalSeconds == 0) Ui.Empty(ranking, "本期还没有学习时长", "开始计时后，学习记录会自动汇总到这里");
             foreach (var pair in report.SecondsByTitle.OrderByDescending(p => p.Value).ThenBy(p => p.Key).Take(5)) { var item = Ui.Text(pair.Key + "  ·  " + Duration(pair.Value) + "  ·  " + (pair.Value / report.TotalSeconds * 100).ToString("0.#") + "%", 13, "Text"); item.Margin = new Thickness(0, 10, 0, 0); ranking.Children.Add(item); }
             var best = report.SecondsByDay.OrderByDescending(p => p.Value).ThenBy(p => p.Key).First(); if (best.Value > 0) { var peak = Ui.Text("学习最多的一天：" + best.Key + " · " + Duration(best.Value), 12, "Muted"); peak.Margin = new Thickness(0, 16, 0, 0); ranking.Children.Add(peak); } reportContent.Children.Add(Ui.Card(ranking, new Thickness(18)));
@@ -78,18 +86,18 @@ namespace DeskTodo
             var hint = Ui.Text("实际计时 · 含提前结束和进行中的学习", 11, "Muted"); hint.VerticalAlignment = VerticalAlignment.Center; hint.Margin = new Thickness(16, 0, 0, 0); bar.Children.Add(hint); root.Children.Add(bar);
             var summary = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 16) };
             summary.Children.Add(Metric("近30天专注时长", total)); summary.Children.Add(Metric("近30天学习天数", days)); summary.Children.Add(Metric("近30天完成次数", completed)); root.Children.Add(summary);
-            var charts = TwoColumns(); charts.Margin = new Thickness(0, 0, 0, 16);
-            var weekCard = Ui.Card(weekly, new Thickness(18)); weekCard.Margin = new Thickness(0, 0, 16, 0); charts.Children.Add(weekCard);
-            var heatCard = Ui.Card(heatmap, new Thickness(18)); Grid.SetColumn(heatCard, 1); charts.Children.Add(heatCard); root.Children.Add(charts);
-            var bottom = TwoColumns(); bottom.Height = 350;
-            var rankCard = Ui.Card(ranking, new Thickness(18)); rankCard.Margin = new Thickness(0, 0, 16, 0); bottom.Children.Add(rankCard);
+            var charts = TwoColumns(); charts.ColumnDefinitions[0].Width = new GridLength(1.35, GridUnitType.Star); charts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); charts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); charts.Margin = new Thickness(0, 0, 0, 18);
+            var heatCard = Ui.Card(heatmap, new Thickness(20)); heatCard.Margin = new Thickness(0, 0, 16, 0); charts.Children.Add(heatCard); root.Children.Add(charts);
             var recordPanel = new DockPanel(); var recordHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(recordHeader, Dock.Top); recordPanel.Children.Add(recordHeader);
             var dateRow = new DockPanel(); DockPanel.SetDock(recordDay, Dock.Right); dateRow.Children.Add(recordDay); dateRow.Children.Add(Ui.Text("学习记录", 16, "Text", true)); recordHeader.Children.Add(dateRow);
             recordDay.DisplayDateEnd = DateTime.Today; AutomationProperties.SetName(recordDay, "学习记录日期");
             var filters = new Grid { Margin = new Thickness(0, 10, 0, 8) }; filters.ColumnDefinitions.Add(new ColumnDefinition()); filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var nameFilter = new DockPanel(); var nameLabel = Ui.Text("名称", 10, "Muted"); nameLabel.VerticalAlignment = VerticalAlignment.Center; nameLabel.Margin = new Thickness(0, 0, 6, 0); DockPanel.SetDock(nameLabel, Dock.Left); nameFilter.Children.Add(nameLabel);
             search.Margin = new Thickness(0, 0, 10, 0); AutomationProperties.SetName(search, "学习名称筛选"); nameFilter.Children.Add(search); filters.Children.Add(nameFilter); Grid.SetColumn(stateFilter, 1); AutomationProperties.SetName(stateFilter, "学习记录状态"); filters.Children.Add(stateFilter); recordHeader.Children.Add(filters); recordHeader.Children.Add(recordCount);
-            recordPanel.Children.Add(Ui.Scroll(records)); var recordCard = Ui.Card(recordPanel, new Thickness(18)); Grid.SetColumn(recordCard, 1); bottom.Children.Add(recordCard); root.Children.Add(bottom);
+            var recordScroll = Ui.Scroll(records); recordScroll.MaxHeight = 240; recordPanel.Children.Add(recordScroll); var recordCard = Ui.Card(recordPanel, new Thickness(20)); Grid.SetColumn(recordCard, 1); charts.Children.Add(recordCard);
+            SizeChanged += (sender, args) => { bool narrow = ActualWidth < 820; charts.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star); Grid.SetColumn(recordCard, narrow ? 0 : 1); Grid.SetRow(recordCard, narrow ? 1 : 0); heatCard.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0); };
+            var weekCard = Ui.Card(weekly, new Thickness(20)); weekCard.Margin = new Thickness(0, 0, 0, 18); root.Children.Add(weekCard);
+            root.Children.Add(Ui.Card(ranking, new Thickness(20)));
             through.SelectedDateChanged += (s, e) => { if (through.SelectedDate > DateTime.Today) through.SelectedDate = DateTime.Today; recordDay.SelectedDate = through.SelectedDate ?? DateTime.Today; Refresh(true); };
             recordDay.SelectedDateChanged += (s, e) => { if (recordDay.SelectedDate > DateTime.Today) recordDay.SelectedDate = DateTime.Today; recordLimit = 50; Refresh(true); };
             search.TextChanged += (s, e) => { recordLimit = 50; RefreshRecords(); };
@@ -97,7 +105,7 @@ namespace DeskTodo
             Refresh(true);
         }
         static Grid TwoColumns() { var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition()); return grid; }
-        static Border Metric(string caption, TextBlock value) { var panel = new StackPanel(); panel.Children.Add(Ui.Text(caption, 11, "Muted")); value.Margin = new Thickness(0, 6, 0, 0); panel.Children.Add(value); var card = Ui.Card(panel, new Thickness(15, 12, 15, 12)); card.Margin = new Thickness(0, 0, 8, 0); return card; }
+        static Border Metric(string caption, TextBlock value) { var panel = new StackPanel(); panel.Children.Add(Ui.Text(caption, 13, "Text")); panel.Children.Add(new Border { Width = 25, Height = 2, Background = new SolidColorBrush(Color.FromRgb(228, 164, 0)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 0) }); value.FontFamily = new FontFamily("SimSun"); value.FontSize = 28; value.Margin = new Thickness(0, 10, 0, 0); panel.Children.Add(value); var card = Ui.Card(panel, new Thickness(15, 12, 15, 12)); card.Margin = new Thickness(0, 0, 8, 0); return card; }
         static string Duration(double seconds) { long value = (long)Math.Floor(seconds); return value >= 3600 ? (value / 3600) + " 小时 " + ((value % 3600) / 60) + " 分" : value >= 60 ? (value / 60) + " 分 " + (value % 60) + " 秒" : value + " 秒"; }
         public void Refresh(bool force = false)
         {
@@ -117,7 +125,7 @@ namespace DeskTodo
         void SelectRecordDay(DateTime day) { recordDay.SelectedDate = day; recordLimit = 50; RefreshRecords(); }
         void RenderWeek(StudyReport report, DateTime end)
         {
-            weekly.Children.Clear(); weekly.Children.Add(Ui.Text("近7天学习时长", 16, "Text", true));
+            weekly.Children.Clear(); weekly.Children.Add(StudyVisual.Heading("近7天学习时长"));
             var chart = new Grid { Margin = new Thickness(0, 12, 0, 0) }; chart.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
             for (int n = 0; n < 7; n++) chart.ColumnDefinitions.Add(new ColumnDefinition());
             double maximum = Enumerable.Range(0, 7).Max(n => report.SecondsByDay[Dates.Key(end.AddDays(n - 6))]) / 60;
@@ -140,14 +148,14 @@ namespace DeskTodo
         }
         void RenderHeatmap(StudyReport report, DateTime end)
         {
-            heatmap.Children.Clear(); heatmap.Children.Add(Ui.Text("近30天学习热力图", 16, "Text", true));
+            heatmap.Children.Clear(); heatmap.Children.Add(StudyVisual.Heading("学习日历 · 近30天"));
             var labels = new UniformGrid { Columns = 7, Margin = new Thickness(0, 12, 0, 4) }; foreach (string name in new[] { "一", "二", "三", "四", "五", "六", "日" }) { var label = Ui.Text(name, 10, "Muted"); label.TextAlignment = TextAlignment.Center; labels.Children.Add(label); } heatmap.Children.Add(labels);
             var calendar = new UniformGrid { Columns = 7 };
             var start = end.AddDays(-29); int blanks = ((int)start.DayOfWeek + 6) % 7; for (int n = 0; n < blanks; n++) calendar.Children.Add(new Border());
             for (int n = 0; n < 30; n++)
             {
                 var day = start.AddDays(n); double seconds = report.SecondsByDay[Dates.Key(day)];
-                var button = Ui.Button(n == 0 || day.Day == 1 ? day.ToString("M/d") : day.Day.ToString(), () => SelectRecordDay(day)); button.Margin = new Thickness(2); button.Padding = new Thickness(0); button.MinHeight = 0; button.Height = 24; button.FontSize = 10; button.BorderThickness = new Thickness(day == recordDay.SelectedDate ? 2 : 1); button.SetResourceReference(Button.BorderBrushProperty, day == recordDay.SelectedDate ? "Accent" : "Line");
+                var button = Ui.Button(n == 0 || day.Day == 1 ? day.ToString("M/d") : day.Day.ToString(), () => SelectRecordDay(day)); button.Margin = new Thickness(2); button.Padding = new Thickness(0); button.MinHeight = 0; button.Height = 34; button.FontSize = 13; button.BorderThickness = new Thickness(day == recordDay.SelectedDate ? 2 : 1); button.SetResourceReference(Button.BorderBrushProperty, day == recordDay.SelectedDate ? "Accent" : "Line");
                 double intensity = seconds <= 0 ? 0 : seconds <= 900 ? 0.18 : seconds <= 1800 ? 0.32 : seconds <= 3600 ? 0.48 : seconds <= 7200 ? 0.7 : 1;
                 if (intensity == 0) button.SetResourceReference(Button.BackgroundProperty, "Panel"); else { var accent = (SolidColorBrush)Application.Current.Resources["Accent"]; button.Background = new SolidColorBrush(accent.Color) { Opacity = intensity }; }
                 button.SetResourceReference(Button.ForegroundProperty, intensity >= 1 || intensity >= 0.7 && app.Settings.Theme == "dark" ? "AccentInk" : "Text"); button.ToolTip = day.ToString("yyyy年M月d日") + " · " + Duration(seconds); AutomationProperties.SetName(button, "学习热力图 " + Dates.Key(day)); calendar.Children.Add(button);
@@ -156,7 +164,7 @@ namespace DeskTodo
         }
         void RenderRanking(StudyReport report)
         {
-            ranking.Children.Clear(); ranking.Children.Add(Ui.Text("近30天学习时长排行", 16, "Text", true)); var hint = Ui.Text("同名学习合并 · 含提前结束 · 展示前5项", 10, "Muted"); hint.Margin = new Thickness(0, 6, 0, 12); ranking.Children.Add(hint);
+            ranking.Children.Clear(); ranking.Children.Add(StudyVisual.Heading("近30天学习时长排行")); var hint = Ui.Text("同名学习合并 · 含提前结束 · 展示前5项", 10, "Muted"); hint.Margin = new Thickness(0, 6, 0, 12); ranking.Children.Add(hint);
             if (report.SecondsByTitle.Count == 0) { Ui.Empty(ranking, "还没有时长记录", "开始一轮学习后，就能看到时间分配"); return; }
             foreach (var pair in report.SecondsByTitle.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal).Take(5))
             {

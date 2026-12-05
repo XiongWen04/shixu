@@ -16,7 +16,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("拾序")]
 [assembly: AssemblyProduct("拾序 · 桌面待办")]
-[assembly: AssemblyVersion("2.14.2.0")]
+[assembly: AssemblyVersion("2.15.0.0")]
 
 namespace DeskTodo
 {
@@ -148,6 +148,7 @@ namespace DeskTodo
         }
         public bool Start()
         {
+            Settings.Theme = "light"; Settings.BuiltInSkin = "";
             SetPalette(Settings.Theme);
             if (!TestMode && new LoginWindow(this).ShowDialog() != true) return false;
             LoadBackground(); ApplyBackgroundPalette();
@@ -331,20 +332,17 @@ namespace DeskTodo
         }
         public bool ChangeTheme(string name)
         {
-            var next = Settings.Copy(); next.Theme = name; next.BuiltInSkin = "";
-            if (!SaveSettings(next)) return false;
-            LoadBackground(); SetPalette(name); ApplyBackgroundPalette(); Refresh();
-            foreach (Window window in Application.Current.Windows) NativeDesktop.DarkTitle(window, name == "dark");
-            return true;
+            SetPalette("light"); ApplyBackgroundPalette(); Refresh(); return true;
         }
         static void SetPalette(string theme)
         {
+            theme = "light";
             string[] keys = { "Surface", "Panel", "Sidebar", "Text", "Muted", "Accent", "Soft", "Line", "Danger", "AccentInk" };
             string[] colors = theme == "dark"
                 ? new[] { "#20242D", "#282D38", "#1A1E26", "#EBEEF5", "#A0A8B8", "#8393FF", "#343D60", "#3A4150", "#FF989A", "#141A30" }
                 : theme == "light"
-                ? new[] { "#FBFBFD", "#FFFFFF", "#F2F4F8", "#1D2433", "#727A89", "#2167EA", "#E9F0FF", "#E0E5EC", "#C24248", "#FFFFFF" }
-                : new[] { "#FBFAF6", "#FFFFFF", "#F0EEE6", "#283027", "#778071", "#677C51", "#E9EDDF", "#E1E4D8", "#BA514C", "#FFFFFF" };
+                ? new[] { "#F4F6FB", "#FFFFFF", "#14244A", "#14244A", "#66728C", "#2454EE", "#E9EFFF", "#DDE4F1", "#C24248", "#FFFFFF" }
+                : new[] { "#F7F6F2", "#FFFEFA", "#14244A", "#202B43", "#737B8A", "#3158DD", "#E9EDF8", "#E1E4EB", "#BA514C", "#FFFFFF" };
             for (int n = 0; n < keys.Length; n++) { var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[n])); brush.Freeze(); Application.Current.Resources[keys[n]] = brush; }
             Application.Current.Resources["GlassTint"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(theme == "dark" ? "#B21B202B" : theme == "warm" ? "#A6F4F1E7" : "#A6F4F7FC"));
             Application.Current.Resources["GlassCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(theme == "dark" ? "#70343B49" : "#90FFFFFF"));
@@ -352,26 +350,7 @@ namespace DeskTodo
         }
         public void ThemeMenu(FrameworkElement owner)
         {
-            var menu = new System.Windows.Controls.ContextMenu();
-            string[] keys = { "light", "warm", "dark" }, names = { "蓝白", "暖色", "深色" };
-            for (int n = 0; n < keys.Length; n++)
-            {
-                string key = keys[n]; var item = new System.Windows.Controls.MenuItem { Header = names[n], IsCheckable = true, IsChecked = Settings.BuiltInSkin == "" && Settings.Theme == key };
-                item.Click += (s, e) => ChangeTheme(key); menu.Items.Add(item);
-            }
-            menu.Items.Add(new System.Windows.Controls.Separator());
-            string[] skinKeys = { "mountain", "sunlit" }, skinNames = { "山湖晨光", "晴日拾光" };
-            for (int n = 0; n < skinKeys.Length; n++)
-            {
-                string key = skinKeys[n]; var item = new System.Windows.Controls.MenuItem { Header = skinNames[n], IsCheckable = true, IsChecked = Settings.BuiltInSkin == key };
-                item.Click += (s, e) => SelectBuiltInSkin(key); menu.Items.Add(item);
-            }
-            menu.Items.Add(new System.Windows.Controls.Separator());
-            var select = new System.Windows.Controls.MenuItem { Header = "选择背景图片…", Icon = Ui.MenuIcon("\uE8B9") }; select.Click += (s, e) => { var picker = new Microsoft.Win32.OpenFileDialog { Title = "选择拾序背景", Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp|所有文件|*.*" }; if (picker.ShowDialog(Main) == true) ImportBackground(picker.FileName); }; menu.Items.Add(select);
-            var shade = new System.Windows.Controls.MenuItem { Header = "背景遮罩", Icon = Ui.MenuIcon("\uE790"), IsEnabled = BackgroundImage != null };
-            foreach (double value in new[] { 0.2, 0.4, 0.65, 0.8, 0.9 }) { double opacity = value; var choice = new System.Windows.Controls.MenuItem { Header = (value * 100).ToString("0") + "%", IsCheckable = true, IsChecked = Math.Abs(Settings.BackgroundShade - value) < 0.001 }; choice.Click += (s, e) => SetBackgroundShade(opacity); shade.Items.Add(choice); } menu.Items.Add(shade);
-            var reset = new System.Windows.Controls.MenuItem { Header = "恢复默认背景", Icon = Ui.MenuIcon("\uE777"), IsEnabled = Settings.BackgroundFile != "" || Settings.BuiltInSkin != "" }; reset.Click += (s, e) => ResetBackground(); menu.Items.Add(reset);
-            owner.ContextMenu = menu; menu.PlacementTarget = owner; menu.IsOpen = true;
+            // Single appearance: legacy callers have no alternate styles to select.
         }
         public BitmapSource BackgroundImage { get; private set; }
         static BitmapSource ReadBackground(string path)
@@ -394,20 +373,12 @@ namespace DeskTodo
         }
         public bool SelectBuiltInSkin(string name)
         {
-            try
-            {
-                var image = ReadBuiltInSkin(name); var next = Settings.Copy(); next.BuiltInSkin = name; next.Theme = name == "mountain" ? "light" : "warm"; next.BackgroundShade = 0.2;
-                if (!SaveSettings(next)) return false;
-                BackgroundImage = image; SetPalette(Settings.Theme); ApplyBackgroundPalette(); Refresh();
-                foreach (Window window in Application.Current.Windows) NativeDesktop.DarkTitle(window, false);
-                return true;
-            }
-            catch (Exception ex) { if (TestMode) throw; Error("内置皮肤未更换", ex); return false; }
+            return false;
         }
         public void LoadBackground()
         {
             BackgroundImage = null;
-            if (Settings.BuiltInSkin != "") { BackgroundImage = ReadBuiltInSkin(Settings.BuiltInSkin); return; }
+            // Retain old settings/files for recovery; retired built-in skins are no longer loaded.
             if (Settings.BackgroundFile == "") return;
             try { BackgroundImage = ReadBackground(Path.Combine(Path.GetDirectoryName(SettingsPath), "Backgrounds", Settings.BackgroundFile)); }
             catch { /* shortcut: missing or damaged optional background falls back to the theme; select another image to restore it. */ }
@@ -418,12 +389,6 @@ namespace DeskTodo
             if (BackgroundImage != null) { var panel = ((SolidColorBrush)Application.Current.Resources["Panel"]).Clone(); panel.Opacity = Settings.BuiltInSkin == "" ? 0.9 : 0.79; Application.Current.Resources["Panel"] = panel; }
             Application.Current.Resources["SelectedDay"] = new SolidColorBrush(Settings.Theme == "dark" ? Color.FromArgb(230, 48, 57, 76) : Color.FromArgb(100, 255, 255, 255));
             Application.Current.Resources["StatusSurface"] = Settings.BuiltInSkin == "" ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(210, 255, 255, 255));
-            if (Settings.BuiltInSkin != "")
-            {
-                Application.Current.Resources["Accent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Settings.BuiltInSkin == "mountain" ? "#286D9B" : "#B45D25"));
-                Application.Current.Resources["Muted"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#46545D"));
-                Application.Current.Resources["Line"] = new SolidColorBrush(Color.FromArgb(40, 62, 83, 86));
-            }
             if (Main != null) Main.UpdateBackground(BackgroundImage, Settings.BackgroundShade);
         }
         public bool ImportBackground(string path)

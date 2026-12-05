@@ -13,7 +13,7 @@ namespace DeskTodo
     {
         readonly AppController app;
         readonly Grid body = new Grid();
-        readonly TextBlock heading = Ui.Text("", 28, "Text", true);
+        readonly TextBlock heading = Ui.Text("", 36, "Text", true);
         readonly TextBlock subtitle = Ui.Text("", 12, "Muted");
         readonly TextBlock status = Ui.Text("", 11, "Muted");
         readonly Grid header = new Grid { Margin = new Thickness(0, 0, 0, 16) };
@@ -38,7 +38,7 @@ namespace DeskTodo
         public int CalendarCellCount { get; private set; }
         public MainWindow(AppController controller)
         {
-            app = controller; Title = "拾序"; Width = 1280; Height = 820; MinWidth = 960; MinHeight = 650;
+            app = controller; Title = "拾序"; Width = 1320; Height = 880; MinWidth = 960; MinHeight = 650;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Ui.Icon(this);
             Month = new DateTime(selected.Year, selected.Month, 1);
             SizeChanged += (s, e) => { bool compact = ActualHeight < 720 || ActualWidth < 1100; if (compactCalendar != compact) { compactCalendar = compact; if (page == "月历") Refresh(); } };
@@ -47,30 +47,37 @@ namespace DeskTodo
             Closing += (s, e) => { if (!app.Exiting) { e.Cancel = true; Hide(); } };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.N && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { if (page == "记账") app.EditExpense(null, ExpenseDate); else if (page == "综测") app.EditCredit(null, CreditDate); else app.Edit(null, page == "全部" ? (DateTime?)null : page == "月历" ? selected : DateTime.Today); e.Handled = true; } };
             var host = new Grid { ClipToBounds = true }; Content = host; host.Children.Add(backdrop); backgroundShade.SetResourceReference(Border.BackgroundProperty, "Surface"); host.Children.Add(backgroundShade); var layout = new DockPanel(); host.Children.Add(layout); UpdateBackground(app.BackgroundImage, app.Settings.BackgroundShade);
-            var sidebar = new DockPanel { Width = 140, Margin = new Thickness(8, 22, 8, 20) };
-            var sidebarCard = Ui.Card(sidebar, new Thickness(0)); sidebarCard.Margin = new Thickness(14, 18, 0, 18); DockPanel.SetDock(sidebarCard, Dock.Left); layout.Children.Add(sidebarCard);
-            var brand = new StackPanel { Margin = new Thickness(14, 6, 0, 30) }; DockPanel.SetDock(brand, Dock.Top); sidebar.Children.Add(brand);
-            var brandRow = new StackPanel { Orientation = Orientation.Horizontal }; brandRow.Children.Add(new Image { Source = Icon, Width = 32, Height = 32, Margin = new Thickness(0, 0, 10, 0) }); brandRow.Children.Add(Ui.Text("拾序", 25, "Text", true)); brand.Children.Add(brandRow); var brandCaption = Ui.Text("个人日程与学习", 10, "Muted"); brandCaption.Margin = new Thickness(2, 8, 0, 0); brand.Children.Add(brandCaption);
+            var sidebar = new DockPanel { Width = 190, Margin = new Thickness(12, 30, 12, 20) };
+            sidebar.Resources["Text"] = Brushes.White; sidebar.Resources["Muted"] = new SolidColorBrush(Color.FromRgb(186, 199, 225));
+            sidebar.Resources["MainCanvas"] = Brushes.Transparent; sidebar.Resources["Panel"] = Brushes.Transparent;
+            sidebar.Resources["Soft"] = new SolidColorBrush(Color.FromRgb(43, 64, 108));
+            var sidebarCard = new Border { Child = sidebar, Background = new SolidColorBrush(Color.FromRgb(20, 36, 74)) }; sidebarCard.Margin = new Thickness(0); DockPanel.SetDock(sidebarCard, Dock.Left); layout.Children.Add(sidebarCard);
+            var brand = new StackPanel { Margin = new Thickness(10, 6, 0, 45) }; DockPanel.SetDock(brand, Dock.Top); sidebar.Children.Add(brand);
+            var brandRow = new StackPanel { Orientation = Orientation.Horizontal }; brandRow.Children.Add(new Image { Source = LogoImage(), Width = 54, Height = 54, Margin = new Thickness(0, 0, 10, 0) }); brandRow.Children.Add(Ui.Text("拾序", 29, "Text", true)); brand.Children.Add(brandRow); var brandCaption = Ui.Text("个人日程与学习", 12, "Muted"); brandCaption.Margin = new Thickness(2, 8, 0, 0); brand.Children.Add(brandCaption);
             var bottom = new StackPanel { Margin = new Thickness(4, 0, 10, 0) }; DockPanel.SetDock(bottom, Dock.Bottom); sidebar.Children.Add(bottom);
-            var sync = SyncPanel.Button(app, this); sync.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(sync);
+            var sync = SyncPanel.Button(app, this); sync.HorizontalContentAlignment = HorizontalAlignment.Left; sync.FontSize = 16; sync.MinHeight = 42; bottom.Children.Add(sync);
             widgetToggle = Ui.Button("桌面小组件", () => app.ToggleWidget(), "Quiet"); widgetToggle.FontSize = 12; widgetToggle.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(widgetToggle);
-            Button theme = null; theme = Ui.Button("换肤", () => app.ThemeMenu(theme), "Quiet"); theme.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(theme);
-            var settings = Ui.Button("设置", () => { var w = new SettingsWindow(app) { Owner = this }; w.ShowDialog(); }, "Quiet"); settings.HorizontalContentAlignment = HorizontalAlignment.Left; bottom.Children.Add(settings);
+            var settings = Ui.Button("设置", () => { var w = new SettingsWindow(app) { Owner = this }; w.ShowDialog(); }, "Quiet"); settings.HorizontalContentAlignment = HorizontalAlignment.Left; settings.FontSize = 16; settings.MinHeight = 42; bottom.Children.Add(settings);
             var localLabel = Ui.Text("本地保存 · 离线可用", 10, "Muted"); localLabel.Margin = new Thickness(13, 18, 0, 0); bottom.Children.Add(localLabel);
             var nav = new StackPanel { Margin = new Thickness(4, 0, 10, 0) }; sidebar.Children.Add(nav);
             string[] keys = { "今天", "全部", "月历", "番茄钟", "综测", "记账" }, labels = { "今天", "全部待办", "月历", "学习", "综测加分", "记账" }, icons = { "\uE80F", "\uE8FD", "\uE787", "\uE916", "\uE9D9", "\uE8C7" };
             for (int n = 0; n < keys.Length; n++)
             {
-                string key = keys[n]; var b = Ui.Button("", () => SelectPage(key), "Quiet"); var item = new StackPanel { Orientation = Orientation.Horizontal }; item.Children.Add(new TextBlock { Text = icons[n], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 17, Width = 30, VerticalAlignment = VerticalAlignment.Center }); item.Children.Add(new TextBlock { Text = labels[n], FontSize = 14, VerticalAlignment = VerticalAlignment.Center }); b.Content = item; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Padding = new Thickness(14, 12, 10, 12); b.Margin = new Thickness(0, 0, 0, 7); navigation[key] = b; System.Windows.Automation.AutomationProperties.SetName(b, "导航 " + key); nav.Children.Add(b);
+                string key = keys[n]; var b = Ui.Button("", () => SelectPage(key), "Quiet"); var item = new StackPanel { Orientation = Orientation.Horizontal }; item.Children.Add(new TextBlock { Text = icons[n], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 20, Width = 38, VerticalAlignment = VerticalAlignment.Center }); item.Children.Add(new TextBlock { Text = labels[n], FontSize = 18, VerticalAlignment = VerticalAlignment.Center }); b.Content = item; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Padding = new Thickness(16, 14, 10, 14); b.Margin = new Thickness(0, 0, 0, 7); navigation[key] = b; System.Windows.Automation.AutomationProperties.SetName(b, "导航 " + key); nav.Children.Add(b);
             }
             var main = new Grid { Margin = new Thickness(24, 24, 24, 18) }; main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition()); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); layout.Children.Add(main);
-            header.SetResourceReference(Grid.BackgroundProperty, "Panel");
+            header.Background = Brushes.Transparent;
             header.ColumnDefinitions.Add(new ColumnDefinition()); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); main.Children.Add(header);
-            var titles = new StackPanel { Margin = new Thickness(16, 12, 0, 12) }; titles.Children.Add(heading); subtitle.Margin = new Thickness(0, 8, 0, 0); titles.Children.Add(subtitle); header.Children.Add(titles);
+            var titles = new StackPanel { Margin = new Thickness(0, 8, 0, 12) }; titles.Children.Add(heading); subtitle.Margin = new Thickness(0, 8, 0, 0); titles.Children.Add(subtitle); header.Children.Add(titles);
             tools.Margin = new Thickness(0, 0, 12, 0); Grid.SetColumn(tools, 1); tools.VerticalAlignment = VerticalAlignment.Center; header.Children.Add(tools);
             Grid.SetRow(body, 1); main.Children.Add(body);
             status.SetResourceReference(TextBlock.BackgroundProperty, "StatusSurface"); status.Padding = new Thickness(6, 3, 6, 3); status.HorizontalAlignment = HorizontalAlignment.Left;
             status.Margin = new Thickness(0, 15, 0, 0); Grid.SetRow(status, 2); main.Children.Add(status);
+        }
+        static System.Windows.Media.Imaging.BitmapSource LogoImage()
+        {
+            using (var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("AppLogo.png"))
+                return System.Windows.Media.Imaging.BitmapFrame.Create(stream, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         }
         public void SelectPage(string name) { page = name; if (name == "今天") { selected = DateTime.Today; Month = new DateTime(selected.Year, selected.Month, 1); } Refresh(); }
         public void UpdateBackground(System.Windows.Media.Imaging.BitmapSource image, double shade) { backdrop.Source = image; backgroundShade.Opacity = shade; backdrop.Visibility = backgroundShade.Visibility = image == null ? Visibility.Collapsed : Visibility.Visible; }
@@ -79,9 +86,9 @@ namespace DeskTodo
         public void Refresh()
         {
             bool visible = app.Settings.WidgetVisible;
-            widgetToggle.Content = visible ? "隐藏小组件" : "桌面小组件";
+            widgetToggle.Content = visible ? "▣  隐藏小组件" : "▣  显示小组件";
             widgetToggle.SetResourceReference(Button.BackgroundProperty, visible ? "Soft" : "Sidebar");
-            widgetToggle.SetResourceReference(Button.ForegroundProperty, visible ? "Accent" : "Text");
+            widgetToggle.SetResourceReference(Button.ForegroundProperty, "Text");
             widgetToggle.ToolTip = visible ? "桌面小组件已开启，点击隐藏" : "桌面小组件已关闭，点击显示";
             System.Windows.Automation.AutomationProperties.SetName(widgetToggle, visible ? "隐藏桌面小组件" : "显示桌面小组件");
             foreach (var pair in navigation)
@@ -92,7 +99,7 @@ namespace DeskTodo
                 pair.Value.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
             }
             tools.Children.Clear();
-            header.Visibility = page == "月历" || page == "今天" || page == "番茄钟" ? Visibility.Collapsed : Visibility.Visible;
+            header.Visibility = page == "月历" || page == "番茄钟" ? Visibility.Collapsed : Visibility.Visible;
             if (page == "月历") { heading.Text = Month.ToString("yyyy年M月"); subtitle.Text = "选择日期查看事项"; }
             else if (page == "番茄钟") { heading.Text = "番茄钟"; subtitle.Text = "给这段时间一个名字，专心学完这一轮"; }
             else if (page == "记账") { heading.Text = "记账"; subtitle.Text = "记下日常花销，慢慢看清生活"; }
@@ -105,6 +112,7 @@ namespace DeskTodo
             if (page == "学习报告") { AddTool("学习统计", () => SelectPage("学习统计")); AddTool("返回番茄钟", () => SelectPage("番茄钟")); }
             if (page == "记账") { AddTool("导出账单", () => new ExpenseExportWindow(app, ExpenseDate) { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog()); AddTool("＋ 记一笔", () => app.EditExpense(null, ExpenseDate)); }
             if (page == "综测") { AddTool(creditPanel != null && creditPanel.ShowingAllRecords ? "返回月历" : "全部记录", () => { if (creditPanel == null) creditPanel = new CreditPanel(app); creditPanel.ToggleRecords(); }); AddTool("＋ 添加加分", () => app.EditCredit(null, CreditDate)); }
+            if (page == "今天") AddTool("＋ 添加当天待办", () => app.Edit(null, selected));
             if (page == "全部") { var add = Ui.Button("＋ 添加", () => app.Edit(null, null), "Primary"); add.Margin = new Thickness(8, 0, 0, 0); tools.Children.Add(add); }
             body.Children.Clear(); body.ColumnDefinitions.Clear(); body.RowDefinitions.Clear();
             if (page == "记账") RenderExpenses();
@@ -118,7 +126,7 @@ namespace DeskTodo
         }
         void AddTool(string text, Action action, double width = 0)
         {
-            var b = Ui.Button(text, action); b.Padding = new Thickness(10, 8, 10, 8); if (width > 0) b.Width = width; b.Margin = new Thickness(5, 0, 0, 0); tools.Children.Add(b);
+            var b = Ui.Button(text, action, text.StartsWith("＋") ? "Primary" : null); b.Padding = new Thickness(10, 8, 10, 8); if (width > 0) b.Width = width; b.Margin = new Thickness(5, 0, 0, 0); tools.Children.Add(b);
         }
         void RenderExpenses()
         {
@@ -137,7 +145,7 @@ namespace DeskTodo
             var monthBar = new DockPanel { Margin = new Thickness(0, 0, 0, 24) };
             var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(controls, Dock.Right); monthBar.Children.Add(controls);
             controls.Children.Add(Ui.Button("‹", () => SelectDay(Month.AddMonths(-1)), "Quiet")); controls.Children.Add(Ui.Button("今天", () => SelectDay(DateTime.Today), "Quiet")); controls.Children.Add(Ui.Button("›", () => SelectDay(Month.AddMonths(1)), "Quiet"));
-            var monthTitle = new StackPanel(); monthTitle.Children.Add(Ui.Text(Month.Year + " / 日程", 11, "Muted")); var month = Ui.Text(Month.ToString("M月"), 34, "Text", true); month.Margin = new Thickness(0, 4, 0, 0); monthTitle.Children.Add(month);
+            var monthTitle = new StackPanel(); var month = Ui.Text(Month.ToString("yyyy年M月"), 30, "Text", true); month.Margin = new Thickness(0, 4, 0, 0); monthTitle.Children.Add(month);
             var monthItems = app.Store.State.Items.Where(i => i.Date != null && i.Date.StartsWith(Month.ToString("yyyy-MM"))).ToList(); monthTitle.Children.Add(Ui.Text(monthItems.Count + " 项安排  ·  " + monthItems.Count(i => i.Done) + " 项已完成", 11, "Muted")); monthBar.Children.Add(monthTitle); calendar.Children.Add(monthBar);
             var weekdays = new UniformGrid { Rows = 1, Columns = 7 }; foreach (string name in new[] { "周一", "周二", "周三", "周四", "周五", "周六", "周日" }) { var label = Ui.Text(name, 11, "Muted"); label.Margin = new Thickness(10, 0, 0, 0); weekdays.Children.Add(label); } Grid.SetRow(weekdays, 1); calendar.Children.Add(weekdays);
             var start = Dates.GridStart(Month); int cells = (int)Math.Ceiling(((Month - start).Days + DateTime.DaysInMonth(Month.Year, Month.Month)) / 7.0) * 7; CalendarCellCount = cells; bool dense = compactCalendar || cells == 42; int visibleItems = dense ? 1 : 2;
@@ -146,7 +154,7 @@ namespace DeskTodo
             {
                 var date = start.AddDays(n); bool active = date == selected, current = date.Month == Month.Month;
                 var content = new StackPanel(); var number = Ui.Text(date.Day.ToString("00"), 15, active ? "AccentInk" : current ? "Text" : "Muted", active || date == DateTime.Today); number.TextAlignment = TextAlignment.Center; number.VerticalAlignment = VerticalAlignment.Center; number.FontFamily = new FontFamily("Segoe UI");
-                var badge = new Border { Child = number, Width = 27, Height = 27, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 0, dense ? 3 : 8) }; if (dense) { badge.Width = badge.Height = 22; number.FontSize = 12; } if (active) badge.SetResourceReference(Border.BackgroundProperty, "Accent"); content.Children.Add(badge);
+                var badge = new Border { Child = number, Width = 27, Height = 27, CornerRadius = new CornerRadius(7), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 0, dense ? 3 : 8) }; if (dense) { badge.Width = badge.Height = 22; number.FontSize = 12; } if (active) badge.SetResourceReference(Border.BackgroundProperty, "Accent"); content.Children.Add(badge);
                 var items = app.Store.State.Items.Where(i => i.Date == Dates.Key(date)).OrderBy(i => i.Done).ThenByDescending(i => i.Important).ThenBy(i => i.Time ?? "99:99").ToList();
                 foreach (var item in items.Take(visibleItems))
                 {
@@ -154,27 +162,36 @@ namespace DeskTodo
                     var strip = new Border { Child = text, Padding = new Thickness(5, 4, 3, 4), Margin = new Thickness(0, 0, 0, 5), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(2, 0, 0, 0) }; strip.SetResourceReference(Border.BackgroundProperty, "Soft"); strip.SetResourceReference(Border.BorderBrushProperty, "Accent"); strip.ToolTip = item.Title + "  " + item.Time; System.Windows.Automation.AutomationProperties.SetName(strip, "日期任务 " + item.Title); content.Children.Add(strip);
                 }
                 if (items.Count > visibleItems) { content.Children.Remove(badge); var top = new DockPanel(); var more = Ui.Text("+" + (items.Count - visibleItems), 9, "Muted"); more.HorizontalAlignment = HorizontalAlignment.Right; more.Margin = new Thickness(0, 4, 3, 0); DockPanel.SetDock(more, Dock.Right); top.Children.Add(more); top.Children.Add(badge); content.Children.Insert(0, top); }
-                var day = Ui.Button("", () => SelectDay(date), "CalendarDay"); day.Content = content; day.ClipToBounds = true; day.Padding = dense ? new Thickness(3, 5, 3, 2) : new Thickness(4, 10, 4, 4); day.MinHeight = 0; day.BorderThickness = active ? new Thickness(1) : new Thickness(0, 1, 0, 0); day.Margin = new Thickness(2); day.Opacity = current ? 1 : 0.45; day.SetResourceReference(Button.BackgroundProperty, active ? "SelectedDay" : "MainCanvas"); day.SetResourceReference(Button.BorderBrushProperty, active ? "Accent" : "Line"); System.Windows.Automation.AutomationProperties.SetName(day, date.ToString("yyyy年M月d日") + "，" + items.Count + " 件待办"); days.Children.Add(day);
+                var day = Ui.Button("", () => SelectDay(date), "CalendarDay"); day.Content = content; day.ClipToBounds = true; day.Padding = dense ? new Thickness(3, 5, 3, 2) : new Thickness(4, 10, 4, 4); day.MinHeight = 0; day.BorderThickness = active ? new Thickness(1) : new Thickness(0, 1, 1, 0); day.Margin = new Thickness(0); day.Opacity = current ? 1 : 0.45; day.SetResourceReference(Button.BackgroundProperty, active ? "Soft" : "MainCanvas"); day.SetResourceReference(Button.BorderBrushProperty, active ? "Accent" : "Line"); System.Windows.Automation.AutomationProperties.SetName(day, date.ToString("yyyy年M月d日") + "，" + items.Count + " 件待办"); days.Children.Add(day);
             }
             var calendarCard = Ui.Card(calendar, new Thickness(22)); calendarCard.Margin = new Thickness(0, 0, 18, 0); body.Children.Add(calendarCard);
             var detail = new DockPanel(); var selectedItems = app.Store.State.Items.Where(i => i.Date == Dates.Key(selected)).OrderBy(i => i.Done).ThenByDescending(i => i.Important).ThenBy(i => i.Time ?? "99:99").ToList();
             var dateHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 24) }; DockPanel.SetDock(dateHeader, Dock.Top); detail.Children.Add(dateHeader);
             var dateLine = new DockPanel(); var dateControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(dateControls, Dock.Right); dateLine.Children.Add(dateControls); dateControls.Children.Add(Ui.Button("‹", () => SelectDay(selected.AddDays(-1)), "Quiet")); dateControls.Children.Add(Ui.Button("›", () => SelectDay(selected.AddDays(1)), "Quiet"));
-            var dateNum = Ui.Text(selected.Day.ToString("00"), 46, "Text", true); dateNum.FontFamily = new FontFamily("Segoe UI"); dateLine.Children.Add(dateNum); dateHeader.Children.Add(dateLine); dateHeader.Children.Add(Ui.Text(selected.ToString("M月 · dddd"), 13, "Muted"));
+            var dateNum = Ui.Text(selected.ToString("M月d日"), 28, "Text", true); dateNum.FontFamily = new FontFamily("SimSun"); dateLine.Children.Add(dateNum); dateHeader.Children.Add(dateLine); dateHeader.Children.Add(Ui.Text(selected.ToString("dddd"), 13, "Muted"));
             var progress = Ui.Text(selectedItems.Count(i => !i.Done) + " 项待完成  /  " + selectedItems.Count(i => i.Done) + " 项已完成", 11, "Muted"); progress.Margin = new Thickness(0, 18, 0, 0); dateHeader.Children.Add(progress);
-            var actions = new StackPanel { Margin = new Thickness(0, 18, 0, 0) }; DockPanel.SetDock(actions, Dock.Bottom); detail.Children.Add(actions); actions.Children.Add(Ui.Button("＋ 添加待办", () => app.Edit(null, selected), "Primary")); if (app.CanUndo) actions.Children.Add(Ui.Button("撤销删除", app.UndoDelete, "Quiet"));
+            var actions = new StackPanel { Margin = new Thickness(0, 18, 0, 0) }; dateHeader.Children.Add(actions); actions.Children.Add(Ui.Button("＋ 添加待办", () => app.Edit(null, selected), "Primary")); if (app.CanUndo) actions.Children.Add(Ui.Button("撤销删除", app.UndoDelete, "Quiet"));
             var list = new StackPanel(); if (selectedItems.Count == 0) Ui.Empty(list, "这一天还没有安排", "给想做的事留一个位置"); foreach (var item in selectedItems) list.Children.Add(Ui.TaskRow(app, item, false, true)); detail.Children.Add(Ui.Scroll(list));
             var detailCard = Ui.Card(detail, new Thickness(22)); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
         }
         void RenderAgenda()
         {
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); body.RowDefinitions.Add(new RowDefinition());
             body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(350) });
+            var todayItems = app.Store.State.Items.Where(i => i.Date == Dates.Key(selected)).ToList();
+            var totals = new UniformGrid { Columns = 3 };
+            foreach (var pair in new[] { "今日待办|" + todayItems.Count, "已完成|" + todayItems.Count(i => i.Done), "待完成|" + todayItems.Count(i => !i.Done) })
+            {
+                var bits = pair.Split('|'); var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                line.Children.Add(Ui.Text(bits[0] + "  ", 18, "Text", true)); line.Children.Add(Ui.Text(bits[1], 25, "Accent", true)); totals.Children.Add(line);
+            }
+            var summaryCard = Ui.Card(totals, new Thickness(20)); summaryCard.Margin = new Thickness(0, 0, 0, 22); Grid.SetColumnSpan(summaryCard, 2); body.Children.Add(summaryCard);
             var agenda = new DockPanel(); var agendaHeader = new StackPanel(); DockPanel.SetDock(agendaHeader, Dock.Top); agenda.Children.Add(agendaHeader);
             var searchRow = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
-            var add = Ui.Button("＋ 添加当天待办", () => app.Edit(null, selected), "Primary"); DockPanel.SetDock(add, Dock.Right); add.Margin = new Thickness(12, 0, 0, 0); searchRow.Children.Add(add);
+            var add = Ui.Button("＋ 添加当天待办", () => app.Edit(null, selected), "Primary"); DockPanel.SetDock(add, Dock.Right); add.Visibility = Visibility.Collapsed; add.Margin = new Thickness(12, 0, 0, 0); searchRow.Children.Add(add);
             var searchBox = new DockPanel(); var searchLabel = Ui.Text("搜索", 12, "Muted"); searchLabel.VerticalAlignment = VerticalAlignment.Center; searchLabel.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(searchLabel, Dock.Left); searchBox.Children.Add(searchLabel);
             var search = new TextBox { Text = agendaQuery, MaxLength = 200, ToolTip = "搜索标题、地点、备注和标签" }; System.Windows.Automation.AutomationProperties.SetName(search, "事项搜索"); searchBox.Children.Add(search); searchRow.Children.Add(searchBox); agendaHeader.Children.Add(searchRow);
-            agendaHeader.Children.Add(Ui.Text(selected.ToString("M月d日  dddd"), 28, "Text", true));
+            agendaHeader.Children.Add(Ui.Text("今天的安排", 25, "Text", true));
             var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 16) };
             var completed = new CheckBox { Content = "显示已完成", IsChecked = showCompleted, VerticalAlignment = VerticalAlignment.Center }; choices.Children.Add(completed);
             if (app.CanUndo) { var undo = Ui.Button("撤销删除", app.UndoDelete, "Quiet"); undo.Margin = new Thickness(12, 0, 0, 0); choices.Children.Add(undo); } agendaHeader.Children.Add(choices);
@@ -201,8 +218,8 @@ namespace DeskTodo
                 var hint = Ui.Text("显示所选日期起7天的安排 · 后续重复任务见右侧", 10, "Muted"); hint.Margin = new Thickness(0, 18, 0, 0); list.Children.Add(hint);
             };
             search.TextChanged += (s, e) => { agendaQuery = search.Text; fill(); }; completed.Click += (s, e) => { showCompleted = completed.IsChecked == true; fill(); }; fill();
-            var agendaCard = Ui.Card(agenda, new Thickness(22)); agendaCard.Margin = new Thickness(0, 0, 20, 0); body.Children.Add(agendaCard);
-            var right = new DockPanel(); Grid.SetColumn(right, 1); body.Children.Add(right);
+            var agendaCard = Ui.Card(agenda, new Thickness(22)); agendaCard.Margin = new Thickness(0, 0, 20, 0); Grid.SetRow(agendaCard, 1); body.Children.Add(agendaCard);
+            var right = new DockPanel(); Grid.SetColumn(right, 1); Grid.SetRow(right, 1); body.Children.Add(right);
             var calendar = new StackPanel(); var monthBar = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             var controls = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(controls, Dock.Right); monthBar.Children.Add(controls);
             foreach (var button in new[] { Ui.Button("‹", () => SelectDay(Month.AddMonths(-1)), "Quiet"), Ui.Button("本月", () => SelectDay(DateTime.Today), "Quiet"), Ui.Button("›", () => SelectDay(Month.AddMonths(1)), "Quiet") }) { button.Padding = new Thickness(7, 3, 7, 3); controls.Children.Add(button); }
@@ -221,7 +238,10 @@ namespace DeskTodo
                 day.ToolTip = date.ToString("M月d日") + " · " + items.Count + " 件待办"; System.Windows.Automation.AutomationProperties.SetName(day, date.ToString("yyyy年M月d日") + "，" + items.Count + " 件待办"); days.Children.Add(day);
             }
             var calendarCard = Ui.Card(calendar, new Thickness(18)); calendarCard.Margin = new Thickness(0, 0, 0, 16); DockPanel.SetDock(calendarCard, Dock.Top); right.Children.Add(calendarCard);
-            var repeats = new StackPanel(); repeats.Children.Add(Ui.Text("本月重复任务", 17, "Text", true));
+            var repeats = new StackPanel(); repeats.Children.Add(Ui.Text("学习入口", 23, "Text", true));
+            repeats.Children.Add(Ui.Text("专注当下，记录自己的节奏", 12, "Muted"));
+            var study = Ui.Button("进入学习", () => SelectPage("番茄钟")); study.Margin = new Thickness(0, 12, 0, 24); repeats.Children.Add(study);
+            repeats.Children.Add(Ui.Text("本月重复任务", 17, "Text", true));
             var groups = app.Store.State.Items.Where(i => i.SeriesId != null && String.CompareOrdinal(i.Date, Dates.Key(selected)) >= 0 && String.CompareOrdinal(i.Date, Dates.Key(Month.AddMonths(1).AddDays(-1))) <= 0).GroupBy(i => i.SeriesId).OrderBy(g => g.Min(i => i.Date)).ToList();
             if (groups.Count == 0) { var empty = Ui.Text("所选日期至月末暂无重复安排", 12, "Muted"); empty.Margin = new Thickness(0, 12, 0, 0); repeats.Children.Add(empty); }
             foreach (var group in groups)

@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $appDirectory -Force | Out-Null
 $target = Join-Path $appDirectory '拾序.exe'
 $references = @('System.dll', 'System.Core.dll', 'System.Security.dll', 'System.Xaml.dll', 'System.Runtime.Serialization.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $references += @('PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBase.dll') | ForEach-Object { '/reference:' + (Join-Path $framework ('WPF\' + $_)) }
-$skinResources = @('mountain', 'sunlit') | ForEach-Object { '/resource:' + (Join-Path $PSScriptRoot ('Skins\' + $_ + '.png')) + ',Skins.' + $_ + '.png' }
+ $skinResources = @()
 $skinResources += '/resource:' + (Join-Path $PSScriptRoot 'LoginArt.png') + ',LoginArt.png'
 $skinResources += '/resource:' + (Join-Path $PSScriptRoot 'AppLogo.png') + ',AppLogo.png'
 $skinResources += '/resource:' + (Join-Path $PSScriptRoot 'LoginLogo.png') + ',LoginLogo.png'

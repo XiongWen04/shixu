@@ -26,6 +26,11 @@ namespace DeskTodo
         }
         public static string Format(decimal points) { return points.ToString("0.############################", CultureInfo.CurrentCulture); }
         static Border Card(UIElement content) { var card = Ui.Card(content, new Thickness(22)); card.Margin = new Thickness(0, 0, 0, 16); return card; }
+        static StackPanel Heading(string text)
+        {
+            var panel = new StackPanel(); panel.Children.Add(Ui.Text(text, 22, "Text", true));
+            panel.Children.Add(new Border { Width = 34, Height = 2, Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(211, 156, 42)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6) }); return panel;
+        }
         static TextBlock Hint(string text) { return Ui.Text(text, 11, "Muted"); }
         static Viewbox Number(string text, double size, double height, string color = "Accent")
         {
@@ -55,7 +60,7 @@ namespace DeskTodo
             foreach (var record in records)
             {
                 var row = new Grid { Margin = new Thickness(0, 12, 0, 12) }; foreach (var column in titles.ColumnDefinitions) row.ColumnDefinitions.Add(new ColumnDefinition { Width = column.Width }); AutomationProperties.SetName(row, "综测记录 " + record.Id);
-                var title = Ui.Text(record.Title, 14, "Text", true); title.Margin = new Thickness(0, 0, 12, 0); title.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(title);
+                var title = Ui.Text(record.Title, 18, "Text", true); title.Margin = new Thickness(0, 0, 12, 0); title.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(title);
                 var date = Hint(record.Date); date.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(date, 1); row.Children.Add(date);
                 var source = Hint(record.SourceTaskId == null ? "手动添加" : taskIds.Contains(record.SourceTaskId) ? "任务完成自动加分" : "任务历史加分"); source.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(source, 2); row.Children.Add(source);
                 var points = Number("+" + Format(record.Points), 18, 28); points.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(points, 3); row.Children.Add(points);
@@ -67,29 +72,20 @@ namespace DeskTodo
         public void Refresh()
         {
             root.Children.Clear(); var summary = CreditSummary.Create(app.Store.State.Credits, month);
-            var accumulation = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; accumulation.Children.Add(Hint("累计综测加分"));
-            var totalNumber = Number(Format(summary.Total) + " 分", 50, 74); var totalText = (TextBlock)totalNumber.Child; totalText.Inlines.Clear(); totalText.Inlines.Add(new Run(Format(summary.Total))); var unit = new Run(" 分") { FontSize = 14, FontWeight = FontWeights.Normal }; unit.SetResourceReference(TextElement.ForegroundProperty, "Muted"); totalText.Inlines.Add(unit); accumulation.Children.Add(totalNumber);
-            accumulation.Children.Add(Hint(summary.Count + " 项活动，留下每一份积累"));
-            var monthTotal = Ui.Text(month.ToString("yyyy年M月") + " · 新增 " + Format(summary.MonthTotal) + " 分 · " + summary.Records.Count + " 项活动", 12, "Text"); monthTotal.Margin = new Thickness(0, 18, 0, 0); accumulation.Children.Add(monthTotal);
-            var sources = new StackPanel(); sources.Children.Add(Ui.Text("加分来源", 15, "Text", true)); var autoCount = Hint(summary.LinkedCount + " 项活动由任务完成自动计入"); autoCount.Margin = new Thickness(0, 16, 0, 12); sources.Children.Add(autoCount);
-            var track = new Grid { Height = 9 }; track.SetResourceReference(Grid.BackgroundProperty, "Soft");
-            if (summary.Total > 0)
+            var overview = new UniformGrid { Columns = compact ? 1 : 3 };
+            string[] labels = { "本月加分", "独立记录", "任务关联" };
+            decimal[] totals = { summary.MonthTotal, summary.Records.Where(c => c.SourceTaskId == null).Sum(c => c.Points), summary.Records.Where(c => c.SourceTaskId != null).Sum(c => c.Points) };
+            for (int n = 0; n < labels.Length; n++)
             {
-                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((double)(summary.LinkedTotal / summary.Total), GridUnitType.Star) }); track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((double)(summary.ManualTotal / summary.Total), GridUnitType.Star) });
-                var automatic = new Border(); automatic.SetResourceReference(Border.BackgroundProperty, "Accent"); track.Children.Add(automatic); var manual = new Border { Background = new SolidColorBrush(Color.FromRgb(137, 164, 181)) }; Grid.SetColumn(manual, 1); track.Children.Add(manual);
+                var item = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(8) };
+                var title = Ui.Text(labels[n], 18, "Text", true); title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(0, 0, 24, 0); item.Children.Add(title); item.Children.Add(Number(Format(totals[n]), 30, 42, n == 0 ? "Accent" : "Text")); overview.Children.Add(item);
             }
-            AutomationProperties.SetName(track, "任务完成 " + Format(summary.LinkedTotal) + " 分；手动添加 " + Format(summary.ManualTotal) + " 分"); sources.Children.Add(track);
-            foreach (bool linked in new[] { true, false })
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 10, 0, 0) }; var points = Number(Format(linked ? summary.LinkedTotal : summary.ManualTotal) + " 分", 13, 20, "Text"); points.HorizontalAlignment = HorizontalAlignment.Right; DockPanel.SetDock(points, Dock.Right); row.Children.Add(points); row.Children.Add(Hint(linked ? "任务完成" : "手动添加")); sources.Children.Add(row);
-            }
-            var explanation = Hint("已关联的来源任务撤销完成时，对应加分同步撤回。"); explanation.Margin = new Thickness(0, 12, 0, 0); sources.Children.Add(explanation);
-            var summaryGrid = Columns(accumulation, sources); accumulation.Margin = compact ? new Thickness(0, 0, 0, 20) : new Thickness(0, 0, 26, 0); root.Children.Add(Card(summaryGrid));
+            var summaryCard = Card(overview); summaryCard.Padding = new Thickness(12, 6, 12, 6); summaryCard.ToolTip = "累计综测加分 " + Format(summary.Total) + " 分 · " + summary.Count + " 项活动"; root.Children.Add(summaryCard);
             if (ShowingAllRecords) { RenderAllRecords(); return; }
             var calendar = new StackPanel(); var top = new DockPanel(); var controls = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(controls, Dock.Right); top.Children.Add(controls);
             var previous = Ui.Button("‹", () => ChangeMonth(month.AddMonths(-1)), "Quiet"); previous.IsEnabled = month.Year > 1 || month.Month > 1; previous.ToolTip = "上个月"; AutomationProperties.SetName(previous, "综测上个月"); controls.Children.Add(previous);
             controls.Children.Add(Ui.Button("本月", () => ChangeMonth(DateTime.Today), "Quiet")); var next = Ui.Button("›", () => ChangeMonth(month.AddMonths(1)), "Quiet"); next.IsEnabled = month.Year < 9999 || month.Month < 12; next.ToolTip = "下个月"; AutomationProperties.SetName(next, "综测下个月"); controls.Children.Add(next);
-            top.Children.Add(Ui.Text(month.ToString("yyyy年M月"), 18, "Text", true)); calendar.Children.Add(top);
+            top.Children.Add(Heading(month.ToString("yyyy年M月"))); calendar.Children.Add(top);
             if (app.Store.State.Credits.Count == 0) { var empty = Hint("还没有综测加分记录"); empty.Margin = new Thickness(0, 12, 0, 0); calendar.Children.Add(empty); }
             var weekdays = new UniformGrid { Columns = 7, Margin = new Thickness(0, 16, 0, 6) }; foreach (string weekday in new[] { "一", "二", "三", "四", "五", "六", "日" }) { var text = Hint(weekday); text.TextAlignment = TextAlignment.Center; weekdays.Children.Add(text); } calendar.Children.Add(weekdays);
             int offset = ((int)month.DayOfWeek + 6) % 7, count = DateTime.DaysInMonth(month.Year, month.Month), cells = ((offset + count + 6) / 7) * 7;
@@ -97,21 +93,38 @@ namespace DeskTodo
             for (int n = 0; n < cells; n++)
             {
                 int day = n - offset + 1; if (day < 1 || day > count) { days.Children.Add(new Border()); continue; }
-                DateTime date = month.AddDays(day - 1); decimal points = summary.ByDay[Dates.Key(date)]; bool selected = date == SelectedDate; var content = new StackPanel(); var label = Ui.Text(day.ToString(), 13, selected ? "Accent" : "Text", selected || date == DateTime.Today); label.TextAlignment = TextAlignment.Center; content.Children.Add(label);
-                var value = Number(points == 0 ? "—" : "+" + Format(points), 11, 18, selected ? "Accent" : "Muted"); value.HorizontalAlignment = HorizontalAlignment.Stretch; value.Margin = new Thickness(0, 5, 0, 0); content.Children.Add(value);
-                var button = Ui.Button("", () => { SelectedDate = date; Refresh(); }, "Quiet"); button.Content = content; button.Height = 64; button.MinWidth = 0; button.Padding = new Thickness(2, 6, 2, 6); button.Margin = new Thickness(2); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.BorderThickness = new Thickness(selected ? 1 : 0); button.SetResourceReference(Button.BorderBrushProperty, selected ? "Accent" : "Line"); button.SetResourceReference(Button.BackgroundProperty, selected || points > 0 ? "Soft" : "MainCanvas"); button.ToolTip = Dates.Key(date) + " · " + Format(points) + " 分"; AutomationProperties.SetName(button, "综测日期 " + Dates.Key(date)); days.Children.Add(button);
+                DateTime date = month.AddDays(day - 1); decimal points = summary.ByDay[Dates.Key(date)]; bool selected = date == SelectedDate; var content = new StackPanel(); var label = Ui.Text(day.ToString(), 16, selected ? "Accent" : "Text", selected || date == DateTime.Today); label.TextAlignment = TextAlignment.Center; content.Children.Add(label);
+                var value = Number(points == 0 ? "" : "+" + Format(points), 12, 18, points > 0 ? "Accent" : "Muted"); value.HorizontalAlignment = HorizontalAlignment.Stretch; value.Margin = new Thickness(0, 5, 0, 0); content.Children.Add(value);
+                var button = Ui.Button("", () => { SelectedDate = date; Refresh(); }, "Quiet"); button.Content = content; button.Height = 57; button.MinWidth = 0; button.Padding = new Thickness(2, 6, 2, 6); button.Margin = new Thickness(2); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.BorderThickness = new Thickness(selected ? 1 : 0); button.SetResourceReference(Button.BorderBrushProperty, selected ? "Accent" : "Line"); button.SetResourceReference(Button.BackgroundProperty, selected ? "Soft" : "MainCanvas"); button.ToolTip = Dates.Key(date) + " · " + Format(points) + " 分"; AutomationProperties.SetName(button, "综测日期 " + Dates.Key(date)); days.Children.Add(button);
             }
             calendar.Children.Add(days); var hint = Hint("格内显示当日加分 · 点击日期查看全部活动"); hint.Margin = new Thickness(0, 12, 0, 0); calendar.Children.Add(hint);
-            var detail = new StackPanel(); detail.Children.Add(Ui.Text(SelectedDate.ToString("M月d日 dddd"), 18, "Text", true)); var records = summary.Records.Where(c => c.Date == Dates.Key(SelectedDate)).Reverse().ToList(); var subtotal = Hint(records.Count + " 项活动 · 合计 " + Format(records.Sum(c => c.Points)) + " 分"); subtotal.Margin = new Thickness(0, 8, 0, 6); detail.Children.Add(subtotal);
+            var detail = new StackPanel(); detail.Children.Add(Heading(SelectedDate.ToString("M月d日 dddd"))); var records = summary.Records.Where(c => c.Date == Dates.Key(SelectedDate)).Reverse().ToList(); var subtotal = Ui.Text("合计  +" + Format(records.Sum(c => c.Points)), 24, "Accent", true); subtotal.Margin = new Thickness(0, 8, 0, 6); detail.Children.Add(subtotal);
             if (records.Count == 0) Ui.Empty(detail, "这一天还没有加分记录", "点击“添加加分”，记下这一天的活动");
             foreach (var record in records)
             {
                 var row = new StackPanel { Margin = new Thickness(0, 17, 0, 17) }; var heading = new Grid(); heading.ColumnDefinitions.Add(new ColumnDefinition()); heading.ColumnDefinitions.Add(new ColumnDefinition());
-                var title = Ui.Text(record.Title, 14, "Text", true); title.Margin = new Thickness(0, 0, 10, 0); heading.Children.Add(title); var points = Number("+" + Format(record.Points), 22, 31); points.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(points, 1); heading.Children.Add(points); row.Children.Add(heading);
-                bool linked = record.SourceTaskId != null, live = linked && app.Store.State.Items.Any(i => i.Id == record.SourceTaskId); row.Children.Add(Hint(linked ? live ? "任务完成自动加分" : "任务历史加分" : "手动添加"));
+                var title = Ui.Text(record.Title, 18, "Text", true); title.Margin = new Thickness(0, 0, 10, 0); heading.Children.Add(title); var points = Number("+" + Format(record.Points), 22, 31); points.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(points, 1); heading.Children.Add(points); row.Children.Add(heading);
+                bool linked = record.SourceTaskId != null, live = linked && app.Store.State.Items.Any(i => i.Id == record.SourceTaskId); row.Children.Add(Hint(linked ? live ? "任务关联 · 完成关联待办后计入" : "任务历史加分" : "独立记录"));
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) }; buttons.Children.Add(Ui.Button("修改", () => app.EditCredit(record), "Quiet")); buttons.Children.Add(Ui.Button("删除", () => app.DeleteCredit(record), "Quiet")); row.Children.Add(buttons); var line = new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) }; line.SetResourceReference(Border.BorderBrushProperty, "Line"); detail.Children.Add(line);
             }
-            root.Children.Add(Columns(Card(calendar), Card(detail), 1.35));
+            var left = new StackPanel(); left.Children.Add(Card(calendar));
+            var recent = new StackPanel(); recent.Children.Add(Heading("最近记录"));
+            var table = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) }); table.ColumnDefinitions.Add(new ColumnDefinition()); table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) }); table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) });
+            string[] headers = { "日期", "事项", "来源", "分值" };
+            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int n = 0; n < headers.Length; n++) { var label = Ui.Text(headers[n], 12, "Muted"); label.Margin = new Thickness(4, 6, 4, 8); Grid.SetColumn(label, n); table.Children.Add(label); }
+            int recentRow = 1;
+            foreach (var record in app.Store.State.Credits.AsEnumerable().Reverse().OrderByDescending(c => c.Date).Take(3))
+            {
+                table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                string[] fields = { record.Date, record.Title, record.SourceTaskId == null ? "独立记录" : "任务关联", "+" + Format(record.Points) };
+                for (int n = 0; n < fields.Length; n++) { var label = Ui.Text(fields[n], 12, n == 3 ? "Accent" : "Text"); label.Margin = new Thickness(4, 8, 4, 8); label.ToolTip = fields[n]; Grid.SetRow(label, recentRow); Grid.SetColumn(label, n); table.Children.Add(label); }
+                recentRow++;
+            }
+            recent.Children.Add(table); left.Children.Add(Card(recent));
+            var right = new StackPanel(); var detailCard = Card(detail); detailCard.MinHeight = compact ? 0 : 465; right.Children.Add(detailCard); right.Children.Add(Hint("任务关联加分随待办完成状态调整。累计 " + Format(summary.Total) + " 分"));
+            root.Children.Add(Columns(left, right, 1.55));
             var chartPanel = new StackPanel(); chartPanel.Children.Add(Ui.Text("每月加分", 15, "Text", true)); chartPanel.Children.Add(Hint("近 " + summary.ByMonth.Count + " 个月 · 点击柱形切换月份"));
             var chart = new Grid { Margin = new Thickness(0, 18, 0, 0) }; AutomationProperties.SetName(chart, "每月综测加分图"); chart.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) }); var axis = new Grid { Height = 168 }; var maximum = summary.ByMonth.Values.Max(); if (maximum == 0) maximum = 1;
             foreach (double fraction in new[] { 0d, .5d, 1d }) { var label = Number(Format(maximum * (decimal)fraction), 11, 17, "Muted"); label.VerticalAlignment = VerticalAlignment.Top; label.Margin = new Thickness(0, (1 - fraction) * 136 + 10, 2, 0); axis.Children.Add(label); } chart.Children.Add(axis);
