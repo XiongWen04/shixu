@@ -8,7 +8,7 @@ export async function prepare({output,config}){
  await mkdir(path.join(output,'assets','skins'),{recursive:true});
  for(const file of ['core.mjs','api.mjs','style.css'])await copyFile(path.join(root,'web',file),path.join(output,file));
  for(const file of ['app.mjs','storage.mjs','native.mjs','domain.mjs','features.mjs','features.css'])await copyFile(path.join(root,'macos/ui',file),path.join(output,file));
- for(const [from,to] of [['AppLogo.png','logo.png'],['LoginArt.png','login.png'],['Skins/mountain.png','skins/mountain.png'],['Skins/sunlit.png','skins/sunlit.png']])await copyFile(path.join(root,'src',from),path.join(output,'assets',to));
+ for(const [from,to] of [['AppLogo.png','logo.png'],['LoginArt.png','login.png'],['LoginLogo.png','login-logo.png'],['Skins/mountain.png','skins/mountain.png'],['Skins/sunlit.png','skins/sunlit.png']])await copyFile(path.join(root,'src',from),path.join(output,'assets',to));
  let html=await readFile(path.join(root,'web/index.html'),'utf8');
  const nav=[['focus','学习','◷'],['stats','学习统计','▥'],['expenses','记账','▤'],['credits','综测加分','☆'],['appearance','外观','◈'],['widget','桌面组件','▦'],['data','数据与备份','▣']];
  html=html.replace('</nav>',nav.map(([view,label,icon])=>`<button data-view="${view}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')+'</nav>');

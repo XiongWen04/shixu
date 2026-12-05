@@ -16,13 +16,14 @@ namespace DeskTodo
 
         public LoginWindow(AppController app)
         {
-            Title = "拾序"; Width = 960; Height = 660; MinWidth = 800; MinHeight = 600;
+            Title = "拾序"; Width = 1152; Height = 770; MinWidth = 860; MinHeight = 590;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Ui.Icon(this);
-            Resources["Text"] = Brush("#203B29"); Resources["Muted"] = Brush("#687563");
-            Resources["Panel"] = Brush("#FCF9F2"); Resources["Line"] = Brush("#B9BCAE");
-            Resources["Accent"] = Brush("#365C32"); Resources["Background"] = Brush("#FCF9F2");
-            Background = Brush("#FCF9F2");
+            Resources["Text"] = Brush("#142858"); Resources["Muted"] = Brush("#64728D");
+            Resources["Panel"] = Brush("#FCFDFF"); Resources["Line"] = Brush("#CED7EB");
+            Resources["Accent"] = Brush("#4964E8"); Resources["Background"] = Brush("#FCFDFF");
+            Resources["AccentInk"] = Brushes.White; Resources["Soft"] = Brush("#E9EFFF");
+            Background = Brush("#FCFDFF");
             SourceInitialized += (s, e) =>
             {
                 NativeDesktop.DarkTitle(this, false);
@@ -30,45 +31,64 @@ namespace DeskTodo
             };
             Closed += (s, e) => { if (pending != null) pending.Cancel(); };
 
-            var root = new Grid(); Content = root;
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45, GridUnitType.Star) });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(55, GridUnitType.Star) });
-            var art = new Grid { ClipToBounds = true };
+            var canvas = new Canvas { Width = 1534, Height = 974, Background = Brush("#FCFDFF") };
+            Content = new Viewbox { Stretch = Stretch.Uniform, Child = canvas };
             using (var stream = typeof(LoginWindow).Assembly.GetManifestResourceStream("LoginArt.png"))
-                art.Children.Add(new Image { Source = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad), Stretch = Stretch.UniformToFill });
-            var brand = new StackPanel { Margin = new Thickness(40, 54, 15, 0), VerticalAlignment = VerticalAlignment.Top };
-            brand.Children.Add(Ui.Text("拾序", 46, "Text", true));
-            var slogan = Ui.Text("拾起日常的秩序", 17, "Text"); slogan.Margin = new Thickness(0, 10, 0, 0);
-            brand.Children.Add(slogan); art.Children.Add(brand); root.Children.Add(art);
-
-            var form = new StackPanel { Margin = new Thickness(44, 30, 44, 30), VerticalAlignment = VerticalAlignment.Center };
-            var scroll = Ui.Scroll(form); Grid.SetColumn(scroll, 1); root.Children.Add(scroll);
-            var heading = Ui.Text("欢迎回来", 34, "Text", true); heading.Margin = new Thickness(0, 0, 0, 30);
-            form.Children.Add(heading);
-            form.Children.Add(Ui.Text("邮箱", 14, "Text", true));
-            var email = new TextBox { MaxLength = 254, Margin = new Thickness(0, 8, 0, 18) };
-            AutomationProperties.SetName(email, "登录邮箱"); form.Children.Add(email);
-            form.Children.Add(Ui.Text("密码", 14, "Text", true));
-            var password = new PasswordBox { MaxLength = 1024, Padding = new Thickness(11, 9, 11, 9), Margin = new Thickness(0, 8, 0, 0) };
+                Place(canvas, new Image { Source = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad), Stretch = Stretch.Fill }, 0, 0, 695, 974);
+            BitmapSource logo;
+            using (var stream = typeof(LoginWindow).Assembly.GetManifestResourceStream("LoginLogo.png"))
+                logo = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            Place(canvas, new Image { Source = logo }, 1040, 55, 144, 144);
+            var heading = Ui.Text("欢迎回来", 48, "Text", true); heading.TextAlignment = TextAlignment.Center;
+            Place(canvas, heading, 852, 213, 520, 66);
+            var intro = Ui.Text("登录拾序，让待办在设备间同步", 24, "Muted"); intro.TextAlignment = TextAlignment.Center;
+            Place(canvas, intro, 812, 280, 600, 40);
+            Place(canvas, Ui.Text("邮箱", 22, "Text", true), 852, 337, 520, 34);
+            var email = new TextBox { MaxLength = 254, FontSize = 23, Padding = new Thickness(18, 10, 18, 10) };
+            AutomationProperties.SetName(email, "登录邮箱"); Place(canvas, email, 852, 376, 520, 54);
+            Place(canvas, Ui.Text("密码", 22, "Text", true), 852, 451, 520, 34);
+            var password = new PasswordBox { MaxLength = 1024, FontSize = 23, Padding = new Thickness(18, 10, 54, 10) };
             password.SetResourceReference(Control.ForegroundProperty, "Text");
             password.SetResourceReference(Control.BackgroundProperty, "Panel");
             password.SetResourceReference(Control.BorderBrushProperty, "Line");
             password.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
                 "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='PasswordBox'>" +
-                "<Border CornerRadius='9' BorderThickness='1' BorderBrush='{TemplateBinding BorderBrush}' Background='{TemplateBinding Background}'>" +
+                "<Border CornerRadius='12' BorderThickness='1.5' BorderBrush='{TemplateBinding BorderBrush}' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'>" +
                 "<ScrollViewer x:Name='PART_ContentHost' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'/></Border></ControlTemplate>");
-            AutomationProperties.SetName(password, "登录密码"); form.Children.Add(password);
-            var remember = new CheckBox { Content = "记住我", Margin = new Thickness(0, 14, 0, 0), ToolTip = "在当前 Windows 用户下加密保存登录会话" };
-            AutomationProperties.SetName(remember, "记住我"); form.Children.Add(remember);
-            var status = Ui.Text("", 12, "Muted"); status.MinHeight = 42; status.Margin = new Thickness(0, 10, 0, 8);
-            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite); form.Children.Add(status);
-            var login = new Button { Content = "登录", IsDefault = true, MinHeight = 44 };
+            AutomationProperties.SetName(password, "登录密码"); Place(canvas, password, 852, 490, 520, 54);
+            var eyeShape = new System.Windows.Shapes.Path { Data = Geometry.Parse("M2,12 C7,3 17,3 22,12 C17,21 7,21 2,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12"), Stroke = Brush("#75829D"), StrokeThickness = 2, Width = 24, Height = 20, Stretch = Stretch.Uniform };
+            var eye = new Button { Content = eyeShape, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "显示密码" };
+            AutomationProperties.SetName(eye, "显示密码"); Place(canvas, eye, 1320, 493, 46, 48);
+            TextBox visiblePassword = null;
+            eye.Click += (s, e) =>
+            {
+                if (!password.IsEnabled) return;
+                if (visiblePassword == null)
+                {
+                    visiblePassword = new TextBox { Text = password.Password, MaxLength = 1024, FontSize = 23, Padding = new Thickness(18, 10, 54, 10) };
+                    visiblePassword.TextChanged += (sender, args) => { password.Password = visiblePassword.Text; };
+                    Place(canvas, visiblePassword, 852, 490, 520, 54); Canvas.SetZIndex(eye, 1); visiblePassword.Focus();
+                    eye.ToolTip = "隐藏密码"; AutomationProperties.SetName(eye, "隐藏密码");
+                }
+                else { canvas.Children.Remove(visiblePassword); visiblePassword = null; password.Focus(); eye.ToolTip = "显示密码"; AutomationProperties.SetName(eye, "显示密码"); }
+            };
+            var remember = new CheckBox { Content = "记住我", FontSize = 22, ToolTip = "在当前 Windows 用户下加密保存登录会话" };
+            remember.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='CheckBox'><StackPanel Orientation='Horizontal' VerticalAlignment='Center'><Border x:Name='Box' Width='26' Height='26' CornerRadius='4' BorderThickness='1.5' BorderBrush='#B6C4E4' Background='White'><Path x:Name='Tick' Data='M 4,12 L 10,18 L 21,6' Stroke='White' StrokeThickness='2.5' Visibility='Collapsed'/></Border><ContentPresenter Margin='12,0,0,0' VerticalAlignment='Center'/></StackPanel><ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='Box' Property='Background' Value='#4964E8'/><Setter TargetName='Tick' Property='Visibility' Value='Visible'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='#4964E8'/><Setter TargetName='Box' Property='BorderThickness' Value='3'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+            AutomationProperties.SetName(remember, "记住我"); Place(canvas, remember, 852, 565, 520, 38);
+            var status = Ui.Text("", 17, "Muted"); AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite); Place(canvas, status, 852, 605, 520, 38);
+            var login = new Button { Content = "登录", IsDefault = true, FontSize = 24 };
             login.SetResourceReference(FrameworkElement.StyleProperty, "Primary");
-            AutomationProperties.SetName(login, "登录"); form.Children.Add(login);
-            var offline = Ui.Button("本地使用", () => { app.SyncSession = null; DialogResult = true; });
-            offline.MinHeight = 44; offline.Margin = new Thickness(0, 14, 0, 0); form.Children.Add(offline);
-            var hint = Ui.Text("离线使用，数据保存在这台设备", 12, "Muted");
-            hint.TextAlignment = TextAlignment.Center; hint.Margin = new Thickness(0, 12, 0, 0); form.Children.Add(hint);
+            AutomationProperties.SetName(login, "登录"); Place(canvas, login, 852, 623, 520, 57);
+            // Status only takes space when a message exists; it stays above the action.
+            Canvas.SetTop(status, 598); status.FontSize = 14; status.Height = 24;
+            Place(canvas, new Border { Background = Brush("#CAD4E9") }, 852, 720, 218, 1);
+            Place(canvas, new Border { Background = Brush("#CAD4E9") }, 1154, 720, 218, 1);
+            var divider = Ui.Text("或", 22, "Muted"); divider.TextAlignment = TextAlignment.Center; Place(canvas, divider, 1082, 704, 60, 34);
+            var offline = Ui.Button("本地使用", () => { app.SyncSession = null; DialogResult = true; }); offline.FontSize = 24;
+            Place(canvas, offline, 852, 761, 520, 54);
+            var hint = Ui.Text("离线使用，数据保存在这台设备", 22, "Muted"); hint.TextAlignment = TextAlignment.Center; Place(canvas, hint, 812, 849, 600, 40);
+            var scope = Ui.Text("云端目前仅同步待办", 18, "Muted"); scope.TextAlignment = TextAlignment.Center; Place(canvas, scope, 852, 889, 520, 32);
 
             SyncLoginConfig config = null;
             if (File.Exists(app.SyncConfigPath))
@@ -96,6 +116,7 @@ namespace DeskTodo
                 pending = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 var attempt = pending;
                 email.IsEnabled = password.IsEnabled = login.IsEnabled = remember.IsEnabled = false;
+                if (visiblePassword != null) { canvas.Children.Remove(visiblePassword); visiblePassword = null; }
                 password.Clear(); status.Text = restore ? "正在恢复登录…" : "正在登录…";
                 try
                 {
@@ -116,6 +137,11 @@ namespace DeskTodo
             };
             login.Click += async (s, e) => await authenticate(false);
             Loaded += async (s, e) => { if (saved != null && !app.TestMode) await authenticate(true); };
+        }
+
+        static void Place(Canvas canvas, FrameworkElement element, double x, double y, double width, double height)
+        {
+            element.Width = width; element.Height = height; Canvas.SetLeft(element, x); Canvas.SetTop(element, y); canvas.Children.Add(element);
         }
 
         static Brush Brush(string color) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)); }
